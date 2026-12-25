@@ -1,4 +1,4 @@
-# Labeling guide, version 1
+# Labeling guide, version 2
 
 ## Main rule
 Label only what the tenant wrote. Do not guess the cause or add details.
@@ -40,10 +40,9 @@ A calm message can be an emergency, and an angry one can be routine.
 Set needs_details to true only if the problem type cannot be chosen.
 - "It's broken again": needs details, no issues.
 - "The bathroom is leaking": needs details, no issues.
-- "No heat since Friday": does not need details. A missing room or date
-  does not matter here.
-If one problem is clear and another is not, label the clear one and set
-needs_details to true.
+- "No heat since Friday": does not need details. A missing room or date does not matter here.
+- If one problem is clear and another is not, label the clear one and set needs_details to true.
+- A follow-up that does not name the problem ("any update?"): needs details, no issues. If it names the problem, label the problem as usual.
 
 ## Special cases
 Every case has a "special" field:
@@ -68,3 +67,4 @@ the label.
 
 ## Changes
 Record every rule change here, with the date and the reason.
+- 2026-12-25: added the follow-up rule, because P-026 was not covered.

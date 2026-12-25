@@ -46,7 +46,7 @@ async def ask_agent(runner, message):
         return {"status": "failed", "reason": "the agent gave no answer"}
     return {"status": "success", "result": answer}
 
-async def main(version):
+async def main(version, cases_file):
     """Ask the agent about every golden case and save its answers.
 
     Writes one JSON line per case to evals/results. Nothing is scored
@@ -54,21 +54,26 @@ async def main(version):
 
     Args:
         version: A short name for this run, e.g. "v1".
+        cases_file: Path to the golden dataset, e.g. evals/hard.jsonl.
     """
     RESULTS_DIR.mkdir(exist_ok=True)
     path = RESULTS_DIR / f"{version}.jsonl"
     if path.exists():
         print(f"{path.name} already exists, so nothing was run. Choose a new version name, such as v2.")
         return
-    cases = load_cases(PILOT_FILE)
-    runner = InMemoryRunner(agent = intake_agent, app_name= APP_NAME)
+    cases = load_cases(cases_file)
+    runner = InMemoryRunner(agent=intake_agent, app_name=APP_NAME)
     with open(path, "w", encoding="utf-8") as f:
         for case in cases:
-            answer = await ask_agent(runner = runner, message=case['message'])
+            answer = await ask_agent(runner=runner, message=case["message"])
             record = {"case_id": case["case_id"], **answer}
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
-            print(f"{case['case_id']}: {answer['status']}") 
+            print(f"{case['case_id']}: {answer['status']}")
     print(f"Saved {len(cases)} answers to {path.name}.")
 
 if __name__ == "__main__":
-    asyncio.run(main(sys.argv[1]))
+    if len(sys.argv) > 2:
+        cases_file = PILOT_FILE.parent / f"{sys.argv[2]}.jsonl"
+    else:
+        cases_file = PILOT_FILE
+    asyncio.run(main(sys.argv[1], cases_file))

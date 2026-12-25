@@ -1,0 +1,10 @@
+{"case_id": "V-001", "status": "success", "result": {"problems": [], "needs_details": true, "special": "none"}}
+{"case_id": "V-002", "status": "success", "result": {"problems": ["UNSANITARY CONDITION | PESTS | MICE"], "needs_details": false, "special": "none"}}
+{"case_id": "V-003", "status": "success", "result": {"problems": [], "needs_details": true, "special": "none"}}
+{"case_id": "V-004", "status": "success", "result": {"problems": ["SAFETY | SMOKE DETECTOR | BROKEN OR MISSING"], "needs_details": true, "special": "none"}}
+{"case_id": "V-005", "status": "success", "result": {"problems": ["ELECTRIC | POWER OUTAGE | ENTIRE APARTMENT"], "needs_details": true, "special": "none"}}
+{"case_id": "V-006", "status": "success", "result": {"problems": ["UNSANITARY CONDITION | PESTS | ROACHES"], "needs_details": false, "special": "none"}}
+{"case_id": "V-007", "status": "success", "result": {"problems": ["PLUMBING | TOILET | CONTINUOUSLY RUNS", "UNSANITARY CONDITION | PESTS | ROACHES", "GENERAL | BELL/BUZZER/INTERCOM | BROKEN OR MISSING"], "needs_details": false, "special": "none"}}
+{"case_id": "V-008", "status": "success", "result": {"problems": ["UNSANITARY CONDITION | PESTS | MICE", "PAINT/PLASTER | WALL | CHIPPED/PEELING/FLAKING"], "needs_details": false, "special": "none"}}
+{"case_id": "V-009", "status": "success", "result": {"problems": ["WATER LEAK | SLOW LEAK | AT WALL OR CEILING", "UNSANITARY CONDITION | MOLD | N/A"], "needs_details": false, "special": "none"}}
+{"case_id": "V-010", "status": "success", "result": {"problems": [], "needs_details": false, "special": "not_a_repair"}}

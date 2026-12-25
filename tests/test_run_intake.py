@@ -43,13 +43,18 @@ def model():
     return FakeModel(model="fake", seen=[])
 
 
+@pytest.fixture
+def cases_file(tmp_path):
+    path = tmp_path / "hard.jsonl"
+    path.write_text("\n".join(json.dumps(c) for c in CASES), encoding="utf-8")
+    return path
+
+
 @pytest.fixture(autouse=True)
-def safe_setup(tmp_path, monkeypatch, pilot_file, model):
-    """Swap in the fake model and temporary files for every test."""
-    pilot_file.write_text("\n".join(json.dumps(c) for c in CASES), encoding="utf-8")
+def safe_setup(tmp_path, monkeypatch, model):
+    """Swap in the fake model and a temporary results folder for every test."""
     fake_agent = run_intake.intake_agent.model_copy(update={"model": model})
     monkeypatch.setattr(run_intake, "intake_agent", fake_agent)
-    monkeypatch.setattr(run_intake, "PILOT_FILE", pilot_file)
     monkeypatch.setattr(run_intake, "RESULTS_DIR", tmp_path / "results")
 
 
@@ -90,8 +95,8 @@ def test_each_message_is_sent_unchanged_and_on_its_own(model):
     assert model.seen == [["  First ONE "], ["second"]]
 
 
-def test_main_saves_one_line_per_case_and_survives_a_failure(tmp_path):
-    asyncio.run(run_intake.main("v1"))
+def test_main_saves_one_line_per_case_and_survives_a_failure(tmp_path, cases_file):
+    asyncio.run(run_intake.main("v1", cases_file))
     lines = saved(tmp_path)
     assert [(line["case_id"], line["status"]) for line in lines] == [
         ("P-001", "success"), ("P-002", "failed"), ("P-003", "success")]
@@ -99,22 +104,29 @@ def test_main_saves_one_line_per_case_and_survives_a_failure(tmp_path):
     assert lines[1]["reason"]
 
 
-def test_main_only_shows_the_agent_the_message(model):
-    asyncio.run(run_intake.main("v1"))
+def test_main_only_shows_the_agent_the_message(model, cases_file):
+    asyncio.run(run_intake.main("v1", cases_file))
     assert model.seen == [[case["message"]] for case in CASES]
 
 
-def test_main_never_overwrites_an_earlier_run(tmp_path, model, capsys):
+def test_main_never_overwrites_an_earlier_run(tmp_path, model, cases_file, capsys):
     path = tmp_path / "results" / "v1.jsonl"
     path.parent.mkdir()
     path.write_text("earlier answers", encoding="utf-8")
-    asyncio.run(run_intake.main("v1"))
+    asyncio.run(run_intake.main("v1", cases_file))
     assert path.read_text(encoding="utf-8") == "earlier answers"
     assert model.seen == []
     assert "already exists" in capsys.readouterr().out
 
 
-def test_main_can_save_a_second_version(tmp_path):
-    asyncio.run(run_intake.main("v1"))
-    asyncio.run(run_intake.main("v2"))
+def test_main_can_save_a_second_version(tmp_path, cases_file):
+    asyncio.run(run_intake.main("v1", cases_file))
+    asyncio.run(run_intake.main("v2", cases_file))
     assert len(saved(tmp_path, "v2")) == len(CASES)
+
+
+def test_a_mistyped_dataset_leaves_no_results_file(tmp_path):
+    """An empty file would make the next try say it already exists."""
+    with pytest.raises(FileNotFoundError):
+        asyncio.run(run_intake.main("v1", tmp_path / "hrad.jsonl"))
+    assert not (tmp_path / "results" / "v1.jsonl").exists()

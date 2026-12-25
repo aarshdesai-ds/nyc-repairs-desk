@@ -103,7 +103,7 @@ def summarize(scores):
         "groups": groups
     }
 
-def main(version):
+def main(version, cases_file):
     """Score a saved run and print the report.
 
     Args:
@@ -113,7 +113,7 @@ def main(version):
     if not path.exists():
         print(f"{path.name} was not found. Run it first: python evals/run_intake.py {version}")
         return
-    cases = load_cases(PILOT_FILE)
+    cases = load_cases(cases_file)
     answers = load_cases(path)
     answers = {a['case_id']: a for a in answers}
     catalog = load_catalog(CATALOG_FILE)
@@ -139,4 +139,8 @@ def main(version):
     print(f"Wrong: {', '.join(wrong) or 'none'}")
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if len(sys.argv) > 2:
+        cases_file = PILOT_FILE.parent / f"{sys.argv[2]}.jsonl"
+    else:
+        cases_file = PILOT_FILE
+    main(sys.argv[1], cases_file)

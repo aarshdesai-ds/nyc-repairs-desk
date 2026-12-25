@@ -215,5 +215,9 @@ def main(path):
         print(f"{group}: {count}")
 
 if __name__ == "__main__":
-    main(PILOT_FILE)
+    if len(sys.argv) > 1:
+        cases_file = PILOT_FILE.parent / f"{sys.argv[1]}.jsonl"
+    else:
+        cases_file = PILOT_FILE
+    main(cases_file)
     

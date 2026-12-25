@@ -121,24 +121,24 @@ def test_summarize():
 # main
 
 @pytest.fixture
-def files(tmp_path, monkeypatch, pilot_file):
+def files(tmp_path, monkeypatch):
     """Point the scorer at temporary files, and return a function to fill them."""
     catalog = tmp_path / "catalog.json"
     catalog.write_text(json.dumps(CATALOG), encoding="utf-8")
-    monkeypatch.setattr(scorer, "PILOT_FILE", pilot_file)
     monkeypatch.setattr(scorer, "CATALOG_FILE", catalog)
     monkeypatch.setattr(scorer, "RESULTS_DIR", tmp_path)
 
     def fill(cases, answers):
-        pilot_file.write_text("\n".join(map(json.dumps, cases)), encoding="utf-8")
+        fill.cases_file.write_text("\n".join(map(json.dumps, cases)), encoding="utf-8")
         (tmp_path / "v1.jsonl").write_text("\n".join(map(json.dumps, answers)), encoding="utf-8")
+    fill.cases_file = tmp_path / "hard.jsonl"
     return fill
 
 
 def test_report_matches_answers_by_id_not_position(files, capsys):
     files([make_case("P-001"), make_case("P-002", issues=[SCALD])],
           [make_answer("P-002", [SCALD_LABEL]), make_answer("P-001")])
-    scorer.main("v1")
+    scorer.main("v1", files.cases_file)
     out = capsys.readouterr().out
     assert "v1: 2 of 2 completely right" in out
     assert "Missed emergencies: 0 of 1" in out
@@ -147,7 +147,7 @@ def test_report_matches_answers_by_id_not_position(files, capsys):
 
 def test_report_counts_a_missing_answer(files, capsys):
     files([make_case("P-001"), make_case("P-002", issues=[SCALD])], [make_answer("P-001")])
-    scorer.main("v1")
+    scorer.main("v1", files.cases_file)
     out = capsys.readouterr().out
     assert "v1: 1 of 2 completely right" in out
     assert "Missed emergencies: 1 of 1 P-002" in out
@@ -158,12 +158,18 @@ def test_report_counts_a_missing_answer(files, capsys):
 
 def test_report_names_false_alarms(files, capsys):
     files([make_case()], [make_answer(problems=[SCALD_LABEL])])
-    scorer.main("v1")
+    scorer.main("v1", files.cases_file)
     assert "False alarms: 1 P-001" in capsys.readouterr().out
 
 
 def test_unknown_version_prints_a_message_and_stops(files, capsys):
-    scorer.main("v9")
+    scorer.main("v9", files.cases_file)
     out = capsys.readouterr().out
     assert "v9.jsonl was not found" in out
     assert "completely right" not in out
+
+
+def test_the_wrong_dataset_shows_up_as_not_answered(files, capsys):
+    files([make_case("H-001")], [make_answer("P-001")])
+    scorer.main("v1", files.cases_file)
+    assert "Not answered: 1" in capsys.readouterr().out

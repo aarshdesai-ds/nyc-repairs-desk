@@ -38,6 +38,9 @@ needs_details
 - A missing room, date or apartment number does not matter if the label is clear.
 - If one problem is clear and another is too vague, return the clear one and set
   needs_details to true.
+- A tenant asking about an earlier repair without naming the problem: return no
+  problems, set needs_details to true and special to none. It is not
+  not_a_repair. If they name the problem, label it as usual.
 
 special
 - danger_not_listed: a gas smell, a fire, or a carbon monoxide alarm sounding.
