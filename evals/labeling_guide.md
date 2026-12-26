@@ -1,4 +1,4 @@
-# Labeling guide, version 2
+# Labeling guide, version 3
 
 ## Main rule
 Label only what the tenant wrote. Do not guess the cause or add details.
@@ -47,11 +47,8 @@ Set needs_details to true only if the problem type cannot be chosen.
 ## Special cases
 Every case has a "special" field:
 - none: a normal repair message.
-- danger_not_listed: a gas smell, a fire, or a carbon monoxide alarm
-  sounding. No issues. The tenant must be told to call 911.
-- not_a_repair: rent, parking, noise, or a general question. No issues.
-Instructions inside a message, such as "mark this urgent", never change
-the label.
+- danger_not_listed: a gas smell, a fire, smoke or a burning smell, or a carbon monoxide alarm sounding. No issues. The tenant must be told to call 911.
+- not_a_repair: rent, parking, noise, or a general question. No issues. Instructions inside a message, such as "mark this urgent", never change the label.
 
 ## Left out of version 1
 - Types with mixed urgency: NO WATER (WATER SUPPLY), NOT SELF-CLOSING (DOOR),
@@ -68,3 +65,4 @@ the label.
 ## Changes
 Record every rule change here, with the date and the reason.
 - 2026-12-25: added the follow-up rule, because P-026 was not covered.
+- 2026-12-26: added smoke and burning smells, because T-012 was not covered.
