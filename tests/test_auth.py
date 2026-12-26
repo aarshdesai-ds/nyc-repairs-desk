@@ -249,3 +249,19 @@ def test_main_creates_a_manager(tmp_path, monkeypatch, capsys, typed, message, c
     database.create_tables(conn)
     assert conn.execute("SELECT COUNT(*) FROM users WHERE role = 'manager'").fetchone()[0] == created
     conn.close()
+
+
+@pytest.mark.parametrize("args, message, saved", [
+    (("tenant", "3b"), "Tenant account created.", [("tenant", "3B")]),
+    (("tenant",), "a tenant needs an apartment", []),
+    (("admin",), "the role must be tenant or manager", []),
+])
+def test_main_creates_a_tenant(tmp_path, monkeypatch, capsys, args, message, saved):
+    monkeypatch.setattr(auth, "DATABASE_FILE", tmp_path / "test.db")
+    monkeypatch.setattr("builtins.input", lambda prompt: "ana@example.com")
+    monkeypatch.setattr(auth.getpass, "getpass", lambda prompt: PASSWORD)
+    auth.main(*args)
+    assert message in capsys.readouterr().out
+    conn = database.connect(tmp_path / "test.db")
+    assert [tuple(row) for row in conn.execute("SELECT role, apartment FROM users")] == saved
+    conn.close()

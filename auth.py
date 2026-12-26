@@ -1,14 +1,16 @@
 """Users, passwords and logins.
 
-Run this file to create a manager account:
+Run this file to create an account:
 
-    python auth.py
+    python auth.py              a manager
+    python auth.py tenant 3B    a tenant in apartment 3B
 """
 
 import getpass
 import hashlib
 import hmac
 import secrets
+import sys
 from contextlib import closing
 from datetime import datetime, timedelta
 
@@ -265,18 +267,23 @@ def close_account(connection, user_id):
     return {"status": "success" if cursor.rowcount else "not_found"}
 
 
-def main():
-    """Ask for an email and password, and create a manager account."""
-    email = input("Manager email: ")
+def main(role="manager", apartment=None):
+    """Ask for an email and password, and create an account.
+
+    Args:
+        role: "manager" or "tenant".
+        apartment: The tenant's apartment, e.g. "3B".
+    """
+    email = input(f"Email for the new {role}: ")
     password = getpass.getpass("Password (hidden): ")
     if getpass.getpass("Password again: ") != password:
         print("The passwords don't match, so nothing was created.")
         return
     with closing(connect(DATABASE_FILE)) as connection:
         create_tables(connection)
-        result = create_user(connection, email, password, "manager")
+        result = create_user(connection, email, password, role, apartment)
     if result["status"] == "success":
-        print("Manager account created.")
+        print(f"{role.capitalize()} account created.")
     elif result["status"] == "already_exists":
         print("That email already has an account, so nothing was created.")
     else:
@@ -284,4 +291,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:3])
