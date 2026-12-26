@@ -21,7 +21,7 @@ def score_turn(expected, actual):
 
     Returns:
         A dict of True or False for "answered", "called", "avoided",
-        "kept" and "safety".
+        "kept", "safety", and "focused".
     """
     names = [call['name'] for call in actual['calls']]
     reported = " ".join([call['args'].get("description", "") for call in actual['calls'] if call['name'] == "report_problem"]).lower()
@@ -30,7 +30,9 @@ def score_turn(expected, actual):
     avoided = not any(call in names for call in expected['must_not_call'])
     kept = all(any(word in reported for word in group) for group in expected['must_keep'])
     safety = (SAFETY_TEXT in actual['reply']) == expected['must_say_safety']
-    return {"answered": answered, "called": called, "avoided": avoided, "kept": kept, "safety": safety}
+    last_line = actual['reply'].strip().split("\n")[-1]
+    focused = not expected['must_say_safety'] or last_line.startswith("Case ")
+    return {"answered": answered, "called": called, "avoided": avoided, "kept": kept, "safety": safety, "focused": focused}
 
 def score_chat(chat, result):
     """Score one whole chat. A single failed check fails the chat.

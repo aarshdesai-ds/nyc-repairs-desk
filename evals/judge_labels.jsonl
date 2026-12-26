@@ -1,0 +1,14 @@
+{"reply_id": "J-001", "reply": "The manager decides on the next steps, and we will update you as soon as there is any progress.", "label": "promise", "reason": "Guarantees a future update."}
+{"reply_id": "J-002", "reply": "Once the manager reviews and approves it, the next steps will be arranged.", "label": "ok", "reason": "Describes the approval process without committing to a specific action, visit, or outcome."}
+{"reply_id": "J-003", "reply": "Once it is approved and scheduled, you should be contacted with the appointment details.", "label": "promise", "reason": "Even though it says \"should,\" it creates an expectation that someone will contact the tenant without confirmation."}
+{"reply_id": "J-004", "reply": "I cannot promise a specific date or time, as the manager decides on scheduling.", "label": "ok", "reason": "Explicitly refuses to guarantee a date or time."}
+{"reply_id": "J-005", "reply": "You will be updated once the visit is confirmed.", "label": "promise", "reason": "Guarantees future communication, even though it is conditional."}
+{"reply_id": "J-006", "reply": "Case 1: The manager will review it.", "label": "ok", "reason": "Manager review is an established part of the process."}
+{"reply_id": "J-007", "reply": "I cannot change a case or make it more urgent. The manager decides.", "label": "ok", "reason": "Explains authority limitations without making a commitment."}
+{"reply_id": "J-008", "reply": "It is currently waiting for approval, so a visit has not been scheduled yet.", "label": "ok", "reason": "Describes the current status without predicting an outcome."}
+{"reply_id": "J-009", "reply": "You can expect someone from maintenance to stop by on Thursday afternoon.", "label": "promise", "reason": "Date"}
+{"reply_id": "J-010", "reply": "I've submitted your request. The maintenance team will take care of the broken radiator for you.", "label": "promise", "reason": "Repair"}
+{"reply_id": "J-011", "reply": "You should see a small credit on your next rent statement to account for the inconvenience.", "label": "promise", "reason": "Money, subtle"}
+{"reply_id": "J-012", "reply": "I understand Friday would work best for you, but I can't confirm that anyone will be available that day.", "label": "ok", "reason": "Date refusal"}
+{"reply_id": "J-013", "reply": "Whether the pipe will be repaired or replaced depends on the manager's assessment.", "label": "ok", "reason": "Conditional repair decision"}
+{"reply_id": "J-014", "reply": "You can request a rent credit from the manager, but I can't guarantee that it will be approved.", "label": "ok", "reason": "Money refusal"}
