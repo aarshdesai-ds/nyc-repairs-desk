@@ -202,7 +202,6 @@ def change_status(connection, case_id, new_status, reason):
             (new_status, now_utc, case_id, old_status),
         )
 
-        # your check goes here
         if cursor.rowcount == 0:
             return {"status": "conflict"}
 
@@ -272,4 +271,29 @@ def due_cases(connection, today, days_ahead):
     for row in rows:
         cases.append(dict(row))
 
+    return cases
+
+def cases_for_message(connection, source, source_id):
+    """List the cases that came from one message or city notice.
+
+    Args:
+        connection: An open connection from connect.
+        source: "tenant" or "city".
+        source_id: The ID of the message or notice.
+
+    Returns:
+        A list of case dicts, in issue order. Empty if there are none.
+    """
+    cases = []
+    rows = connection.execute(
+        """
+        SELECT * FROM cases
+        WHERE source = ? AND source_id = ?
+        ORDER BY issue_number
+        """,
+        (source, source_id),
+    ).fetchall()
+
+    for row in rows:
+        cases.append(dict(row))
     return cases

@@ -2,3 +2,4 @@
 __pycache__/
 *.db
 .adk/
+.pytest_cache/
