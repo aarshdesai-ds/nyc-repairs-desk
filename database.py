@@ -315,3 +315,34 @@ def cases_for_message(connection, source, source_id):
     for row in rows:
         cases.append(dict(row))
     return cases
+
+def cases_for_tenant(connection, user_id):
+    """List a tenant's own cases, newest first.
+
+    Cases from before the account was created are left out, because they
+    belong to whoever lived there earlier.
+
+    Args:
+        connection: An open connection from connect.
+        user_id: The logged-in tenant's ID.
+
+    Returns:
+        A list of case dicts. Empty for a manager or an unknown user.
+    """
+    cases = []
+    rows = connection.execute(
+        """
+        SELECT cases.*
+        FROM cases
+        JOIN users ON users.apartment = cases.apartment
+        WHERE users.user_id = ?
+          AND cases.source = 'tenant'
+          AND cases.created_at >= users.created_at
+        ORDER BY cases.case_id DESC
+        """,
+        (user_id,),
+    ).fetchall()
+
+    for row in rows:
+        cases.append(dict(row))
+    return cases
