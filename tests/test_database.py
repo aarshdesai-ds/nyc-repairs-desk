@@ -283,3 +283,21 @@ def test_due_cases_puts_the_most_urgent_first(connection):
     move(connection, fixed, *TO_FIXED)
     due = database.due_cases(connection, TODAY, 3)
     assert [case["case_id"] for case in due] == [early, fixed, late]
+
+
+# cases_for_message
+
+def test_cases_for_message_are_in_issue_order(connection):
+    second = add(connection, issue_number=2)
+    first = add(connection, issue_number=1)
+    cases = database.cases_for_message(connection, "tenant", "m1")
+    assert [case["case_id"] for case in cases] == [first, second]
+    assert cases[0] == database.get_case(connection, first)
+
+
+def test_cases_for_message_leaves_out_other_messages_and_sources(connection):
+    mine = add(connection)
+    add(connection, source_id="m2")
+    add(connection, source="city")
+    assert [c["case_id"] for c in database.cases_for_message(connection, "tenant", "m1")] == [mine]
+    assert database.cases_for_message(connection, "tenant", "unknown") == []
