@@ -13,6 +13,7 @@ from google.genai import types
 from database import DATABASE_FILE, cases_for_message, connect, create_tables
 from intake_cases import save_cases, start_case
 from repairs_workflow import repairs_workflow
+from replies import build_reply
 
 APP_NAME = "repairs_desk"
 logger = logging.getLogger(__name__)
@@ -53,3 +54,4 @@ if __name__ == "__main__":
     cases = asyncio.run(handle_message(runner, {"source_id": "test-1", "apartment": "3B", "text": "There are mice in my kitchen and the bathroom tap water is scalding hot"}))
     for case in cases:
         print(f"{case['case_id']} {case['problem_code']} {case['status']}")
+    print(build_reply(cases))
