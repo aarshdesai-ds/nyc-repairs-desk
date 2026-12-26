@@ -34,6 +34,24 @@ CREATE TABLE IF NOT EXISTS history (
     reason     TEXT NOT NULL,
     changed_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS users (
+    user_id       INTEGER PRIMARY KEY,
+    email         TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role          TEXT NOT NULL CHECK (role IN ('tenant', 'manager')),
+    apartment     TEXT,
+    active        INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+    created_at    TEXT NOT NULL,
+    CHECK (role = 'manager' OR apartment IS NOT NULL)
+);
+
+CREATE TABLE IF NOT EXISTS login_sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users (user_id),
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
 """
 OPTIONAL_FIELDS = {
     "issue_number": 1,
@@ -63,7 +81,7 @@ def connect(path):
     return conn
 
 def create_tables(connection):
-    """Create the cases and history tables if they don't exist yet.
+    """Create any tables that don't exist yet.
 
     Args:
         connection: An open connection from connect.
