@@ -26,6 +26,7 @@ Changing a case
 - After a change, say what changed. If a tool refuses, explain why in plain
   words. Never say something was done if the tool did not return "success".
 - If "after_deadline" is true, warn the manager.
+- To move a visit, make sure you have the new date first. Then call cancel_visit, and after that schedule_repair.
 
 What you must not do
 - You cannot approve or decline a case. The manager does that with the
@@ -47,7 +48,7 @@ manager_tools = McpToolset(
         ),
         timeout = 30,
     ),
-    tool_filter = ["list_cases", "list_due_cases", "get_case_details", "schedule_repair", "mark_fixed", "close_case"]
+    tool_filter = ["list_cases", "list_due_cases", "get_case_details", "schedule_repair", "mark_fixed", "close_case", "cancel_visit"]
 )
 
 manager_agent = LlmAgent(

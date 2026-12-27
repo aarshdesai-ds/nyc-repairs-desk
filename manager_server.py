@@ -153,6 +153,33 @@ def schedule_repair(case_id: int, visit_date: str) -> dict:
     return {"status": "success", "case_id": case_id, "visit_date": visit.isoformat(), "after_deadline": after_deadline}
 
 @mcp.tool()
+def cancel_visit(case_id: int, reason: str) -> dict:
+    """Cancel the booked visit for a repair.
+
+    The case stays approved and can be booked again. To move a visit to
+    another day, cancel it and then call schedule_repair.
+
+    Args:
+        case_id: The number of the case.
+        reason: Why the visit is cancelled, in the manager's words.
+
+    Returns:
+        A dict with a "status" of "success", "invalid" with a "reason",
+        "not_found", or "not_allowed" with the "current_status".
+    """
+    cleaned_reason = reason.strip()
+    if not cleaned_reason:
+        return {"status": "invalid", "reason": "Ask the manager why the visit is cancelled."}
+    with closing(connect(DATABASE_FILE)) as connection:
+        create_tables(connection)
+        case = get_case(connection, case_id)
+        if case is None:
+            return {"status": "not_found"}
+        if case['status'] != "scheduled":
+            return {"status": "not_allowed", "current_status": case["status"], "reason": "This case has no booked visit."}
+        return change_status(connection, case_id, "approved", f"visit cancelled: {cleaned_reason}")
+    
+@mcp.tool()
 def mark_fixed(case_id: int, work_done: str) -> dict:
     """Record that a scheduled repair has been done.
 

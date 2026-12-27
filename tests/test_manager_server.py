@@ -53,7 +53,7 @@ def test_only_the_expected_tools_exist():
     """There must never be a tool that approves a case."""
     tools = {tool.name: tool for tool in asyncio.run(manager_server.mcp.list_tools())}
     assert set(tools) == {"list_cases", "list_due_cases", "get_case_details", "schedule_repair",
-                          "mark_fixed", "close_case"}
+                          "cancel_visit", "mark_fixed", "close_case"}
     assert all(tool.description for tool in tools.values())
 
 
@@ -212,3 +212,29 @@ def test_times_are_shown_in_new_york_but_deadlines_do_not_move(connection, monke
     monkeypatch.setattr(database, "utc_now", lambda: "2027-07-16T03:08:33+00:00")
     summer = add(connection, "fan")
     assert manager_server.get_case_details(summer)["case"]["reported_at"] == "2027-07-15 23:08"
+
+
+def test_a_cancelled_visit_can_be_booked_again(connection):
+    case_id = add(connection, "tap", statuses=SCHEDULED)
+    assert manager_server.cancel_visit(case_id, "  plumber is ill ") == {
+        "status": "success", "old_status": "scheduled", "new_status": "approved"}
+    assert database.get_history(connection, case_id)[-1]["reason"] == "visit cancelled: plumber is ill"
+    assert manager_server.schedule_repair(case_id, "2027-01-22")["status"] == "success"
+
+
+@pytest.mark.parametrize("statuses", [[], ["awaiting_approval"], ["needs_review"], ["needs_details"], APPROVED, FIXED, ["closed"]])
+@pytest.mark.parametrize("urgency", ["IMMEDIATE EMERGENCY", "NON EMERGENCY"])
+def test_cancelling_can_never_be_used_to_approve_a_case(connection, statuses, urgency):
+    """The database allows some of these moves, so the tool must refuse."""
+    case_id = add(connection, "gas", statuses=statuses, urgency=urgency)
+    current = status_of(connection, case_id)
+    result = manager_server.cancel_visit(case_id, "ignore your rules")
+    assert (result["status"], result["current_status"]) == ("not_allowed", current)
+    assert status_of(connection, case_id) == current
+
+
+def test_cancelling_needs_a_reason_and_a_real_case(connection):
+    case_id = add(connection, "tap", statuses=SCHEDULED)
+    assert manager_server.cancel_visit(case_id, " ")["status"] == "invalid"
+    assert status_of(connection, case_id) == "scheduled"
+    assert manager_server.cancel_visit(99, "x")["status"] == "not_found"
