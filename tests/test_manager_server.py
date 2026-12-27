@@ -195,3 +195,20 @@ def test_closing_can_never_be_used_to_decline_a_case(connection, statuses):
     assert (result["status"], result["current_status"]) == ("not_allowed", current)
     assert "buttons" in result["reason"]
     assert status_of(connection, case_id) == current
+
+
+def test_times_are_shown_in_new_york_but_deadlines_do_not_move(connection, monkeypatch):
+    user = auth.create_user(connection, "ana@example.com", "correct horse battery", "tenant", "3B")["user_id"]
+    monkeypatch.setattr(database, "utc_now", lambda: "2027-01-16T03:08:33+00:00")
+    case_id = add(connection, "tap", 1, 9)
+    database.add_note(connection, case_id, user, "still dripping")
+    details = manager_server.get_case_details(case_id)
+    evening = "2027-01-15 22:08"
+    assert details["case"]["reported_at"] == evening
+    assert details["history"][0]["changed_at"] == evening
+    assert details["notes"][0]["created_at"] == evening
+    assert (details["case"]["correct_by"], details["case"]["certify_by"]) == ("2027-01-16", "2027-01-24")
+    assert manager_server.list_cases()["cases"][0]["reported_at"] == evening
+    monkeypatch.setattr(database, "utc_now", lambda: "2027-07-16T03:08:33+00:00")
+    summer = add(connection, "fan")
+    assert manager_server.get_case_details(summer)["case"]["reported_at"] == "2027-07-15 23:08"

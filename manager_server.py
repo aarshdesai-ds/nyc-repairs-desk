@@ -20,6 +20,10 @@ mcp = MCPServer(
     instructions="Repair cases for the manager of a small building",
 )
 
+def _local_time(text):
+    """Turn a saved UTC time into New York time, e.g. "2026-12-25 22:08"."""
+    return datetime.fromisoformat(text).astimezone(NEW_YORK).strftime("%Y-%m-%d %H:%M")
+
 def _summary(case):
     """Return the parts of a case the manager needs in a list."""
     return {
@@ -31,7 +35,7 @@ def _summary(case):
         "status": case["status"],
         "description": case["description"],
         "correct_by": case["correct_by"],
-        "reported_at": case["created_at"],
+        "reported_at": _local_time(case["created_at"]),
     }
 
 @mcp.tool()
@@ -106,9 +110,13 @@ def get_case_details(case_id: int) -> dict:
         create_tables(connection)
         case = get_case(connection, case_id)
         if case is None:
-            return {"status": "not_found", "reason": f"There is no case {case_id}."} 
+            return {"status": "not_found", "reason": f"There is no case {case_id}."}
         history = get_history(connection, case_id)
         notes = get_notes(connection, case_id)
+    for change in history:
+        change["changed_at"] = _local_time(change["changed_at"])
+    for note in notes:
+        note["created_at"] = _local_time(note["created_at"])
     return {"status": "success", "case": {**_summary(case), "certify_by": case["certify_by"]}, "history": history, "notes": notes}
 
 @mcp.tool()
