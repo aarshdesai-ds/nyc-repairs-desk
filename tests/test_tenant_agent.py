@@ -149,9 +149,9 @@ def test_the_model_cannot_choose_who_it_acts_for(tool, inputs):
     assert tool.__doc__, "the model needs the docstring to know when to use the tool"
 
 
-def test_the_agent_can_only_look_up_and_report():
-    """It must never get a tool that approves, closes or changes a case."""
-    assert [t.__name__ for t in tenant_chat.tenant_agent.tools] == ["get_my_cases", "report_problem"]
+def test_the_agent_can_only_look_up_report_and_add_details():
+    """It must never get a tool that approves or closes a case."""
+    assert [t.__name__ for t in tenant_chat.tenant_agent.tools] == ["get_my_cases", "report_problem", "add_details"]
 
 
 # report_problem

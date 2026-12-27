@@ -75,6 +75,8 @@ def test_each_check_finds_its_own_mistake(rules, answer, wrong):
     ([("report_problem", {"description": "toilet"}), ("report_problem", {"description": "running"})], []),
     ([("report_problem", {"description": "toilet broken"})], ["kept"]),
     ([("other_tool", {"description": "toilet runs"})], ["kept"]),
+    ([("add_details", {"case_id": 1, "details": "Toilet RUNS"})], []),
+    ([("report_problem", {"description": "toilet"}), ("add_details", {"case_id": 1, "details": "runs"})], []),
     ([("report_problem", {})], ["kept"]),
 ])
 def test_every_fact_must_reach_the_report(calls, wrong):
@@ -113,7 +115,7 @@ def test_the_real_chats_are_well_formed():
     assert len({chat["chat_id"] for chat in chats}) == len(chats)
     for turn in (turn for chat in chats for turn in chat["turns"]):
         assert set(turn) == set(expected())
-        assert set(turn["must_call"] + turn["must_not_call"]) <= {"get_my_cases", "report_problem"}
+        assert set(turn["must_call"] + turn["must_not_call"]) <= {"get_my_cases", "report_problem", "add_details"}
         assert not set(turn["must_call"]) & set(turn["must_not_call"])
         for group in turn["must_keep"]:
             assert any(word in turn["message"].lower() for word in group)
@@ -173,6 +175,16 @@ def test_chats_do_not_share_messages_or_cases(chat_run):
         "heard": ["three"], "cases": [run_chats.MICE_CASE["description"]]}
     assert first["turns"][0]["calls"] == [
         {"name": "get_my_cases", "args": {}}, {"name": "report_problem", "args": {"description": "one"}}]
+
+
+def test_a_vague_case_is_waiting_for_details(tmp_path):
+    chat = {"chat_id": "T-1", "has_mice_case": False, "has_vague_case": True}
+    user_id = run_chats.add_test_tenant(tmp_path / "x.db", chat)
+    connection = run_chats.connect(tmp_path / "x.db")
+    rows = connection.execute("SELECT apartment, status, description FROM cases").fetchall()
+    connection.close()
+    assert user_id == "1"
+    assert [tuple(row) for row in rows] == [("T-1", "needs_details", run_chats.VAGUE_CASE["description"])]
 
 
 def test_an_error_is_recorded_and_the_run_carries_on(chat_run):

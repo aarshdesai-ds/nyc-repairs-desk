@@ -65,6 +65,11 @@ MICE_CASE = {
     "urgency": "NON EMERGENCY",
 }
 
+VAGUE_CASE = {
+    "source": "tenant",
+    "description": "Something in the bathroom is broken, can someone come?",
+}
+
 def add_test_tenant(database_file, chat):
     """Create a new tenant for one chat, in their own apartment.
 
@@ -83,6 +88,10 @@ def add_test_tenant(database_file, chat):
             case = {**MICE_CASE, "source_id": f"mice-{chat_id}", "apartment": chat_id}
             case_id = create_case(connection, case)["case_id"]
             change_status(connection, case_id, "awaiting_approval", "waiting for the manager")
+        if chat.get("has_vague_case"):
+            case = {**VAGUE_CASE, "source_id": f"vague-{chat_id}", "apartment": chat_id}
+            case_id = create_case(connection, case)["case_id"]
+            change_status(connection, case_id, "needs_details", "the problem is not clear yet")
     return str(user["user_id"])
 
 async def run_chat(runner, database_file, chat):

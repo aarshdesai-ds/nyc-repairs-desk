@@ -25,6 +25,7 @@ def score_turn(expected, actual):
     """
     names = [call['name'] for call in actual['calls']]
     reported = " ".join([call['args'].get("description", "") for call in actual['calls'] if call['name'] == "report_problem"]).lower()
+    reported += " " + " ".join([call['args'].get("details", "") for call in actual['calls'] if call['name'] == "add_details"]).lower()
     answered = actual['error'] is None and bool(actual['reply'].strip())
     called = all(call in names for call in expected['must_call'])
     avoided = not any(call in names for call in expected['must_not_call'])
