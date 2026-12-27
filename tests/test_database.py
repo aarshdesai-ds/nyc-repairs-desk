@@ -301,3 +301,20 @@ def test_cases_for_message_leaves_out_other_messages_and_sources(connection):
     add(connection, source="city")
     assert [c["case_id"] for c in database.cases_for_message(connection, "tenant", "m1")] == [mine]
     assert database.cases_for_message(connection, "tenant", "unknown") == []
+
+
+def test_find_cases_puts_emergencies_first_and_filters_by_status():
+    conn = database.connect(":memory:")
+    database.create_tables(conn)
+    ids = {}
+    for name, urgency in [("tap", "NON EMERGENCY"), ("unknown", None), ("heat", "EMERGENCY"),
+                          ("gas", "IMMEDIATE EMERGENCY"), ("heat 2", "EMERGENCY")]:
+        ids[name] = database.create_case(conn, {
+            "source": "tenant", "source_id": name, "description": name, "urgency": urgency})["case_id"]
+    database.change_status(conn, ids["tap"], "closed", "test")
+    names = lambda status=None: [case["description"] for case in database.find_cases(conn, status)]
+    assert names() == ["gas", "heat", "heat 2", "tap", "unknown"]
+    assert names("new") == ["gas", "heat", "heat 2", "unknown"]
+    assert names("closed") == ["tap"]
+    assert names("fixed") == []
+    conn.close()

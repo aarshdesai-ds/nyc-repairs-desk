@@ -384,4 +384,62 @@ def add_note(connection, case_id, user_id, text):
             """,
             (case_id, user_id, text, utc_now()),
         )
-        return {"status": "success", "note_id": cursor.lastrowid} 
+        return {"status": "success", "note_id": cursor.lastrowid}
+
+def get_notes(connection, case_id):
+    """Read the notes on a case, oldest first.
+
+    Args:
+        connection: An open connection from connect.
+        case_id: The ID of the case.
+
+    Returns:
+        A list of dicts with "note_id", "text", "created_at" and
+        "written_by", which is "tenant" or "manager". Empty if there are
+        none.
+    """
+    notes = []
+    rows = connection.execute(
+        """
+        SELECT notes.note_id, notes.text, notes.created_at,
+               users.role AS written_by
+        FROM notes
+        JOIN users ON users.user_id = notes.user_id
+        WHERE notes.case_id = ?
+        ORDER BY notes.note_id
+        """,
+        (case_id,),
+    ).fetchall()
+
+    for row in rows:
+        notes.append(dict(row))
+    return notes
+
+def find_cases(connection, status = None):
+    """List cases, emergencies first, then the oldest.
+
+    Args:
+        connection: An open connection from connect.
+        status: Only list cases with this status. None lists them all,
+            including closed ones.
+
+    Returns:
+        A list of case dicts. Empty if there are none.
+    """
+    cases = []
+    rows = connection.execute(
+        """
+        SELECT * FROM cases
+        WHERE ? IS NULL OR status = ?
+        ORDER BY CASE urgency
+                     WHEN 'IMMEDIATE EMERGENCY' THEN 0
+                     WHEN 'EMERGENCY' THEN 1
+                     ELSE 2
+                 END,
+                 case_id
+        """,
+        (status, status),
+    ).fetchall()
+    for row in rows:
+        cases.append(dict(row))
+    return cases

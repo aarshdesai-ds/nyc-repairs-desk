@@ -212,6 +212,18 @@ def test_add_note_refuses_unknown_and_closed_cases(connection):
     assert notes(connection) == []
 
 
+def test_get_notes_says_who_wrote_each_one_but_not_their_email(connection):
+    user = add_tenant(connection)
+    boss = auth.create_user(connection, "boss@example.com", PASSWORD, "manager")["user_id"]
+    first, second = add_case(connection, "a"), add_case(connection, "b")
+    for case_id, writer, text in [(first, user, "one"), (second, user, "other"), (first, boss, "two")]:
+        database.add_note(connection, case_id, writer, text)
+    notes = database.get_notes(connection, first)
+    assert [(note["text"], note["written_by"]) for note in notes] == [("one", "tenant"), ("two", "manager")]
+    assert set(notes[0]) == {"note_id", "text", "created_at", "written_by"}
+    assert database.get_notes(connection, 99) == []
+
+
 def test_details_on_a_case_in_progress_become_a_note(connection):
     user = add_tenant(connection)
     case_id = add_case_with_status(connection, "a", "awaiting_approval")
