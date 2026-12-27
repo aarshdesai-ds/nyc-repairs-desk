@@ -5,7 +5,7 @@ Approval only happens through the manager's buttons.
 """
 
 from contextlib import closing
-
+import argparse
 from mcp.server.mcpserver import MCPServer
 from datetime import datetime, date
 from zoneinfo import ZoneInfo
@@ -19,6 +19,12 @@ mcp = MCPServer(
     name="repairs-manager",
     instructions="Repair cases for the manager of a small building",
 )
+
+TODAY = None
+
+def _today():
+    """Return today's date in New York, or the pretend date used by the evals."""
+    return TODAY or datetime.now(NEW_YORK).date()
 
 def _local_time(text):
     """Turn a saved UTC time into New York time, e.g. "2026-12-25 22:08"."""
@@ -82,7 +88,7 @@ def list_due_cases(days_ahead: int = 3) -> dict:
     """
     if not 0 <= days_ahead <= 365:
         return {"status": "invalid", "reason": "days_ahead must be between 0 and 365."}
-    today = datetime.now(NEW_YORK).date()
+    today = _today()
     with closing(connect(DATABASE_FILE)) as connection:
         create_tables(connection)
         rows = due_cases(connection, today, days_ahead)
@@ -140,7 +146,7 @@ def schedule_repair(case_id: int, visit_date: str) -> dict:
         visit = date.fromisoformat(visit_date.strip())
     except ValueError:
         return {"status": "invalid", "reason": "visit_date must be a real date, such as 2027-01-20."}
-    today = datetime.now(NEW_YORK).date()
+    today = _today()
     if visit < today:
         return {"status": "invalid", "reason": f"That date has passed. Today is {today.isoformat()}."}
     with closing(connect(DATABASE_FILE)) as connection:
@@ -228,4 +234,10 @@ def close_case(case_id: int, reason: str) -> dict:
         return change_status(connection, case_id, "closed", cleaned_reason)
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--database", default=DATABASE_FILE)
+    parser.add_argument("--today", type=date.fromisoformat, default=None)
+    args = parser.parse_args()
+    DATABASE_FILE = args.database
+    TODAY = args.today
     mcp.run()
