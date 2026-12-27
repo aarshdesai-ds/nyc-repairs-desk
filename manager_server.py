@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 NEW_YORK = ZoneInfo("America/New_York")
 
-from database import DATABASE_FILE, connect, create_tables, find_cases, due_cases
+from database import DATABASE_FILE, connect, create_tables, find_cases, due_cases, get_case, get_history, get_notes
 from statuses import ALLOWED_MOVES
 
 mcp = MCPServer(
@@ -86,3 +86,28 @@ def list_due_cases(days_ahead: int = 3) -> dict:
     for row in rows:
         cases.append({**_summary(row), "next_deadline": row['next_deadline'], "overdue": row['next_deadline'] < today.isoformat()})
     return {"status": "success", "today": today.isoformat(), "count": len(cases), "cases": cases}
+
+@mcp.tool()
+def get_case_details(case_id: int) -> dict:
+    """Show everything about one case, with its history and notes.
+
+    Use this when the manager asks about a particular case, or before
+    changing one.
+
+    Args:
+        case_id: The number of the case, from list_cases.
+
+    Returns:
+        A dict with a "status" of "success", the "case", its "history",
+        oldest first, and the "notes" people added. If there is no such
+        case, "not_found" and the "reason".
+    """
+    with closing(connect(DATABASE_FILE)) as connection:
+        create_tables(connection)
+        case = get_case(connection, case_id)
+        if case is None:
+            return {"status": "not_found", "reason": f"There is no case {case_id}."} 
+        history = get_history(connection, case_id)
+        notes = get_notes(connection, case_id)
+    return {"status": "success", "case": {**_summary(case), "certify_by": case["certify_by"]}, "history": history, "notes": notes}
+

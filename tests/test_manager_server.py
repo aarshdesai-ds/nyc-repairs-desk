@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
+import auth
 import database
 import manager_server
 
@@ -51,7 +52,7 @@ def names(result):
 def test_only_the_expected_tools_exist():
     """There must never be a tool that approves a case."""
     tools = {tool.name: tool for tool in asyncio.run(manager_server.mcp.list_tools())}
-    assert set(tools) == {"list_cases", "list_due_cases"}
+    assert set(tools) == {"list_cases", "list_due_cases", "get_case_details"}
     assert all(tool.description for tool in tools.values())
 
 
@@ -95,3 +96,22 @@ def test_a_fixed_case_is_due_when_it_must_be_certified(connection):
 @pytest.mark.parametrize("days", [-1, 366])
 def test_a_silly_number_of_days_is_refused(connection, days):
     assert manager_server.list_due_cases(days)["status"] == "invalid"
+
+
+def test_case_details_tell_the_whole_story_of_one_case(connection):
+    user = auth.create_user(connection, "ana@example.com", "correct horse battery", "tenant", "3B")["user_id"]
+    case_id = add(connection, "mice", 1, 9, ["awaiting_approval"])
+    other = add(connection, "tap")
+    database.add_note(connection, case_id, user, "four of them now")
+    database.add_note(connection, other, user, "still dripping")
+    result = manager_server.get_case_details(case_id)
+    assert result["status"] == "success"
+    assert set(result["case"]) == SUMMARY | {"certify_by"}
+    assert (result["case"]["description"], result["case"]["certify_by"]) == ("mice", "2027-01-24")
+    assert [change["new_status"] for change in result["history"]] == ["new", "awaiting_approval"]
+    assert [(note["text"], note["written_by"]) for note in result["notes"]] == [("four of them now", "tenant")]
+    assert "ana@example.com" not in str(result)
+
+
+def test_an_unknown_case_is_not_shown_as_an_empty_one(connection):
+    assert manager_server.get_case_details(99) == {"status": "not_found", "reason": "There is no case 99."}
