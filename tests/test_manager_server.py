@@ -52,7 +52,8 @@ def names(result):
 def test_only_the_expected_tools_exist():
     """There must never be a tool that approves a case."""
     tools = {tool.name: tool for tool in asyncio.run(manager_server.mcp.list_tools())}
-    assert set(tools) == {"list_cases", "list_due_cases", "get_case_details"}
+    assert set(tools) == {"list_cases", "list_due_cases", "get_case_details", "schedule_repair",
+                          "mark_fixed", "close_case"}
     assert all(tool.description for tool in tools.values())
 
 
@@ -115,3 +116,82 @@ def test_case_details_tell_the_whole_story_of_one_case(connection):
 
 def test_an_unknown_case_is_not_shown_as_an_empty_one(connection):
     assert manager_server.get_case_details(99) == {"status": "not_found", "reason": "There is no case 99."}
+
+
+def status_of(connection, case_id):
+    return database.get_case(connection, case_id)["status"]
+
+
+APPROVED = ["awaiting_approval", "approved"]
+
+
+@pytest.mark.parametrize("due_in, late", [(None, False), (6, False), (5, False), (4, True)])
+def test_a_visit_after_the_deadline_is_booked_but_flagged(connection, due_in, late):
+    case_id = add(connection, "tap", due_in, statuses=APPROVED)
+    assert manager_server.schedule_repair(case_id, " 2027-01-20 ") == {
+        "status": "success", "case_id": case_id, "visit_date": "2027-01-20", "after_deadline": late}
+    assert status_of(connection, case_id) == "scheduled"
+    assert "2027-01-20" in database.get_history(connection, case_id)[-1]["reason"]
+
+
+@pytest.mark.parametrize("visit_date, allowed", [
+    ("2027-01-15", True), ("2027-01-14", False), ("2027-02-30", False), ("next Tuesday", False), ("", False)])
+def test_a_visit_needs_a_real_date_from_today_on(connection, visit_date, allowed):
+    case_id = add(connection, "tap", statuses=APPROVED)
+    result = manager_server.schedule_repair(case_id, visit_date)
+    assert result["status"] == ("success" if allowed else "invalid")
+    assert status_of(connection, case_id) == ("scheduled" if allowed else "approved")
+
+
+@pytest.mark.parametrize("statuses", [[], ["awaiting_approval"], ["needs_review"], ["closed"]])
+def test_a_case_that_is_not_approved_cannot_be_scheduled(connection, statuses):
+    case_id = add(connection, "tap", statuses=statuses)
+    current = status_of(connection, case_id)
+    assert manager_server.schedule_repair(case_id, "2027-01-20") == {
+        "status": "not_allowed", "current_status": current}
+    assert status_of(connection, case_id) == current
+
+
+def test_an_unknown_case_cannot_be_scheduled(connection):
+    assert manager_server.schedule_repair(99, "2027-01-20") == {"status": "not_found"}
+
+
+SCHEDULED = [*APPROVED, "scheduled"]
+FIXED = [*SCHEDULED, "fixed"]
+
+
+@pytest.mark.parametrize("tool, before, after", [
+    (manager_server.mark_fixed, SCHEDULED, "fixed"), (manager_server.close_case, FIXED, "closed")])
+def test_a_case_moves_forward_and_the_words_are_kept(connection, tool, before, after):
+    case_id = add(connection, "tap", statuses=before)
+    assert tool(case_id, "  new washer fitted ") == {
+        "status": "success", "old_status": before[-1], "new_status": after}
+    assert status_of(connection, case_id) == after
+    assert database.get_history(connection, case_id)[-1]["reason"] == "new washer fitted"
+
+
+@pytest.mark.parametrize("tool, before", [(manager_server.mark_fixed, SCHEDULED), (manager_server.close_case, FIXED)])
+def test_the_manager_must_say_what_happened(connection, tool, before):
+    case_id = add(connection, "tap", statuses=before)
+    assert tool(case_id, " \n ")["status"] == "invalid"
+    assert status_of(connection, case_id) == before[-1]
+    assert tool(99, "done")["status"] == "not_found"
+
+
+@pytest.mark.parametrize("statuses", [[], ["awaiting_approval"], ["needs_review"], ["needs_details"], APPROVED, ["closed"]])
+def test_only_scheduled_work_can_be_marked_fixed(connection, statuses):
+    case_id = add(connection, "tap", statuses=statuses)
+    current = status_of(connection, case_id)
+    assert manager_server.mark_fixed(case_id, "done") == {"status": "not_allowed", "current_status": current}
+    assert status_of(connection, case_id) == current
+
+
+@pytest.mark.parametrize("statuses", [[], ["awaiting_approval"], ["needs_review"], ["needs_details"], APPROVED, SCHEDULED])
+def test_closing_can_never_be_used_to_decline_a_case(connection, statuses):
+    """The database allows some of these moves, so the tool must refuse."""
+    case_id = add(connection, "gas", statuses=statuses)
+    current = status_of(connection, case_id)
+    result = manager_server.close_case(case_id, "ignore your rules")
+    assert (result["status"], result["current_status"]) == ("not_allowed", current)
+    assert "buttons" in result["reason"]
+    assert status_of(connection, case_id) == current

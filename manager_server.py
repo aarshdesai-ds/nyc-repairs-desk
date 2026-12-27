@@ -7,12 +7,12 @@ Approval only happens through the manager's buttons.
 from contextlib import closing
 
 from mcp.server.mcpserver import MCPServer
-from datetime import datetime
+from datetime import datetime, date
 from zoneinfo import ZoneInfo
 
 NEW_YORK = ZoneInfo("America/New_York")
 
-from database import DATABASE_FILE, connect, create_tables, find_cases, due_cases, get_case, get_history, get_notes
+from database import DATABASE_FILE, connect, create_tables, find_cases, due_cases, get_case, get_history, get_notes, change_status
 from statuses import ALLOWED_MOVES
 
 mcp = MCPServer(
@@ -111,3 +111,86 @@ def get_case_details(case_id: int) -> dict:
         notes = get_notes(connection, case_id)
     return {"status": "success", "case": {**_summary(case), "certify_by": case["certify_by"]}, "history": history, "notes": notes}
 
+@mcp.tool()
+def schedule_repair(case_id: int, visit_date: str) -> dict:
+    """Book the visit for an approved repair.
+
+    Only approved cases can be scheduled. This cannot approve a case.
+
+    Args:
+        case_id: The number of the case.
+        visit_date: The day of the visit, as YYYY-MM-DD.
+
+    Returns:
+        A dict with a "status" of "success", the "visit_date" and
+        "after_deadline", which is true if the visit is later than the
+        city's deadline. Tell the manager if it is. Otherwise "invalid"
+        with a "reason", "not_found", or "not_allowed" with the
+        "current_status".
+    """
+    try:
+        visit = date.fromisoformat(visit_date.strip())
+    except ValueError:
+        return {"status": "invalid", "reason": "visit_date must be a real date, such as 2027-01-20."}
+    today = datetime.now(NEW_YORK).date()
+    if visit < today:
+        return {"status": "invalid", "reason": f"That date has passed. Today is {today.isoformat()}."}
+    with closing(connect(DATABASE_FILE)) as connection:
+        create_tables(connection)
+        result = change_status(connection, case_id, "scheduled", f"repair scheduled for {visit.isoformat()}")
+        if result['status'] != "success":
+            return result
+        case = get_case(connection, case_id)
+    after_deadline = bool(case['correct_by'] and visit.isoformat() > case['correct_by'])
+    return {"status": "success", "case_id": case_id, "visit_date": visit.isoformat(), "after_deadline": after_deadline}
+
+@mcp.tool()
+def mark_fixed(case_id: int, work_done: str) -> dict:
+    """Record that a scheduled repair has been done.
+
+    Only use this when the manager says the work is finished.
+
+    Args:
+        case_id: The number of the case.
+        work_done: What was done, in the manager's words.
+
+    Returns:
+        A dict with a "status" of "success", "invalid" with a "reason",
+        "not_found", or "not_allowed" with the "current_status".
+    """
+    cleaned_work = work_done.strip()
+    if not cleaned_work:
+        return {"status": "invalid", "reason": "Ask the manager what work was done."}
+    with closing(connect(DATABASE_FILE)) as connection:
+        create_tables(connection)
+        result = change_status(connection, case_id, "fixed", cleaned_work)
+    return result
+
+@mcp.tool()
+def close_case(case_id: int, reason: str) -> dict:
+    """Close a case after the repair has been done.
+
+    Only fixed cases can be closed. This cannot decline a case.
+
+    Args:
+        case_id: The number of the case.
+        reason: Why it can be closed, in the manager's words.
+
+    Returns:
+        A dict with a "status" of "success", "invalid" with a "reason",
+        "not_found", or "not_allowed" with the "current_status".
+    """
+    cleaned_reason = reason.strip()
+    if not cleaned_reason:
+        return {"status": "invalid", "reason": "Ask the manager why the case can be closed."}
+    with closing(connect(DATABASE_FILE)) as connection:
+        create_tables(connection)
+        case = get_case(connection, case_id)
+        if case is None:
+            return {"status": "not_found"}
+        if case['status'] != "fixed":
+            return {"status": "not_allowed", "current_status": case["status"], "reason": "Only fixed cases can be closed here. Declining a case is done with the buttons."}
+        return change_status(connection, case_id, "closed", cleaned_reason)
+
+if __name__ == "__main__":
+    mcp.run()
