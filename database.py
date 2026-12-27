@@ -52,6 +52,14 @@ CREATE TABLE IF NOT EXISTS login_sessions (
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS notes (
+    note_id    INTEGER PRIMARY KEY,
+    case_id    INTEGER NOT NULL REFERENCES cases (case_id),
+    user_id    INTEGER NOT NULL REFERENCES users (user_id),
+    text       TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 """
 OPTIONAL_FIELDS = {
     "issue_number": 1,
@@ -346,3 +354,34 @@ def cases_for_tenant(connection, user_id):
     for row in rows:
         cases.append(dict(row))
     return cases
+
+def add_note(connection, case_id, user_id, text):
+    """Add a note to a case, without changing the case itself.
+
+    This does not check who the case belongs to. The caller must.
+
+    Args:
+        connection: An open connection from connect.
+        case_id: The ID of the case.
+        user_id: The ID of the user who wrote the note.
+        text: The note, already stripped and not blank.
+
+    Returns:
+        A dict with a "status": "success", with the "note_id";
+        "not_found" if there is no such case; or "closed" if the case is
+        closed.
+    """
+    case = get_case(connection, case_id)
+    if case is None:
+        return {"status": "not_found"}
+    if case['status'] == "closed":
+        return {"status": "closed"}
+    with connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO notes (case_id, user_id, text, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (case_id, user_id, text, utc_now()),
+        )
+        return {"status": "success", "note_id": cursor.lastrowid} 
