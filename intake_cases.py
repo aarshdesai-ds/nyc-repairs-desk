@@ -1,5 +1,14 @@
 from database import get_case, create_case, change_status
 
+# These name equipment, not danger, so they are ignored.
+SAFE_PHRASES = ("smoke detector", "smoke alarm", "carbon monoxide detector", "fire escape")
+DANGER_WORDS = (
+    "smoke", "smoking", "burning", "on fire", "flames", "sparks", "sparking",
+    "smell gas", "smells like gas", "gas smell", "smell of gas", "gas leak",
+    "rotten egg", "carbon monoxide", "going off",
+)
+DANGER_REASON = "the message mentions a possible danger, so a person must read it"
+
 def start_case(message, issue_number):
     """Fill in the fields every case from a tenant message starts with."""
     case = {"source": "tenant", "source_id": message['source_id'],
@@ -68,6 +77,13 @@ def plan_cases(message, result, catalog):
     if not plans and result['special'] != "not_a_repair":
         case = start_case(message=message, issue_number= len(plans) + 1)
         plans.append({"case": case, "next_status": "needs_review", "reason": "the agent found nothing to act on"})
+    if result["special"] != "danger_not_listed" and mentions_danger(message['text']):
+        if not plans:
+            plans.append({"case": start_case(message, 1), "next_status": "needs_review", "reason": DANGER_REASON})
+        for plan in plans:
+            if plan['next_status'] != "approved":
+                plan['next_status'] = "needs_review"
+                plan['reason'] = DANGER_REASON
     return plans
 
 def save_cases(connection, plans):
@@ -93,3 +109,9 @@ def save_cases(connection, plans):
         case = get_case(connection, case_id)
         saved.append(case)
     return saved
+
+def mentions_danger(text):
+    cleaned = " ".join(text.lower().split())
+    for phrase in SAFE_PHRASES:
+        cleaned = cleaned.replace(phrase, "")
+    return any(word in cleaned for word in DANGER_WORDS)
