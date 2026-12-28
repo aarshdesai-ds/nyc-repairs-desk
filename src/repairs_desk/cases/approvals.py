@@ -44,8 +44,9 @@ def decline_case(connection, case_id, user_id, reason):
     Returns:
         A dict with a "status": "success", with "old_status" and
         "new_status"; "invalid", with a "reason", if no reason was
-        given; "not_found"; "not_allowed", with the "current_status"; or
-        "conflict" if something else changed the case first.
+        given or the case came from the city; "not_found";
+        "not_allowed", with the "current_status"; or "conflict" if
+        something else changed the case first.
     """
     cleaned_reason = reason.strip()
     if not cleaned_reason:
@@ -55,6 +56,11 @@ def decline_case(connection, case_id, user_id, reason):
         return {"status": "not_found"}
     if case["status"] not in WAITING:
         return {"status": "not_allowed", "current_status": case["status"]}
+    if case["source"] == "city":
+        return {
+            "status": "invalid",
+            "reason": "The city requires this repair, so it can't be declined.",
+        }
     return change_status(connection, case_id, "closed", f"{DECLINED}{user_id}: {cleaned_reason}")
 
 

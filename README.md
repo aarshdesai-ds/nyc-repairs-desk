@@ -19,7 +19,7 @@ A multi-agent system that turns tenant messages into repair cases. It sorts each
 | Manager's assistant: chats passed | 9 of 10 (90%) → **11 of 11 (100%)** |
 | False promises to tenants | 2 of 14 replies (14.3%) → **0 of 19 (0%)** |
 | Deadlines that match the city's own dates | **1,864 of 1,880 (99.1%)** |
-| Automated tests | **630 passing**, with 0 calls to a real model |
+| Automated tests | **707 passing**, with 0 calls to a real model |
 
 These are development scores on small sets that were also used to improve the rules. They show that known problems were fixed. They do not measure accuracy in real use. See [What This Evaluation Does Not Show](#what-this-evaluation-does-not-show).
 
@@ -60,6 +60,8 @@ For each tenant message the system:
 5. **Routes** each case: immediate emergencies are approved at once, other known problems wait for the manager, and anything unclear goes to a person or back to the tenant.
 6. **Replies** with fixed wording. Safety advice always comes first.
 7. **Follows the case** through 8 statuses, with a full history, notes and deadline reminders.
+
+It can also **bring in the city's own violation notices** for the building every hour, open a case for each one with its legal deadlines, and close the case when the city closes the violation.
 
 ---
 
@@ -110,6 +112,8 @@ A sample of **2,000 real violation notices**. `src/repairs_desk/deadlines/violat
 **Overall, 1,864 of 1,880 notices with a fixed rule match (99.1%).** All 16 mismatches come from one order number (530), and in all 16 our date is *earlier* than the city's, so the error is on the safe side. The other 120 notices (6.0%) have no fixed rule and are marked for immediate action or manual review.
 
 The day counts were worked out from the city's published dates, so this check shows that the rules reproduce the city's practice. It is not a legal interpretation.
+
+**On live data the match was 99.6%.** On December 28, 2026 the same rules were run on 20,000 open notices, and 18,217 of the 18,299 with a fixed rule matched. Some of the city's dates were *earlier* than ours, so the app uses the dates on each notice and leaves the rules to decide what kind of violation it is.
 
 ---
 
@@ -162,9 +166,26 @@ All three use `gemini-3.8-flash`.
 
 The tenant's apartment comes from the signed-in account, never from the message. Asking about another apartment therefore cannot work, whatever the tenant writes.
 
+### City violation notices (`src/repairs_desk/deadlines/city_notices.py`)
+
+Once an hour, before the deadline check, the server asks NYC Open Data for the building's violations. No model is involved.
+
+| The notice | What happens |
+|---|---|
+| No heat or hot water, or a missing fire guard | Approved at once |
+| Lead paint, a repair order, or a kind the rules don't know | `needs_review`: a person checks the rules |
+| Anything else | `awaiting_approval`: the manager decides |
+| Already certified as fixed by the landlord | No case |
+| Closed by the city | Our case closes too, unless a repair visit is booked. Then it closes after the visit |
+
+- **The same notice never makes two cases**, however often it is read.
+- **One unreadable notice is logged and skipped.** The rest still come in.
+- **If the city's website is down, the deadline check still runs**, and the notices are tried again an hour later.
+- **It is off until you choose a building.** Set `building_id` under `city_notices` in `config.yaml` to the city's number for the building.
+
 ### Approvals
 
-Approving and declining happen only through buttons on the manager's page. Declining needs a reason, and the tenant assistant gives the tenant that reason when they ask.
+Approving and declining happen only through buttons on the manager's page. Declining needs a reason, and the tenant assistant gives the tenant that reason when they ask. **A city violation cannot be declined**, because the law requires the repair.
 
 ### Deadlines and reminders
 
@@ -243,7 +264,7 @@ nyc-repairs-desk/
 │
 ├── pyproject.toml           # Package settings: name, dependencies, pytest and ruff config
 ├── .github/workflows/ci.yml # CI: lint, format check and the offline tests on every pull request
-├── config.yaml              # Model settings, chat and login limits, reminder days
+├── config.yaml              # Model settings, chat and login limits, reminder days, the building
 │
 ├── src/repairs_desk/        # The installable package: import repairs_desk
 │   ├── api/
@@ -275,8 +296,9 @@ nyc-repairs-desk/
 │   ├── storage/database.py      # SQLite: 6 tables
 │   ├── deadlines/
 │   │   ├── violations.py        # City deadline rules
+│   │   ├── city_notices.py      # Fetches the city's notices, opens and closes their cases
 │   │   ├── deadline_checks.py   # Finds deadlines and writes reminders
-│   │   └── daily_check.py       # Runs the check once, or every hour inside the app
+│   │   └── daily_check.py       # Imports notices and checks deadlines, once or every hour
 │   └── utils/
 │       ├── times.py             # New York time
 │       └── config.py            # Reads config.yaml
@@ -304,7 +326,7 @@ nyc-repairs-desk/
 │   ├── building.py, run_manager.py, score_manager.py
 │   └── results/                 # Every saved run: 25 files
 │
-└── tests/                   # 630 offline tests in 29 files
+└── tests/                   # 707 offline tests in 30 files
 ```
 
 | Part | Lines (rounded) |
@@ -312,24 +334,26 @@ nyc-repairs-desk/
 | Application (Python) | 2,600 |
 | Web page | 390 |
 | Evaluation code | 1,400 |
-| Tests | 4,100 |
+| Tests | 4,400 |
 
-There are about **1.6 lines of test for every line of application code**.
+There are about **1.7 lines of test for every line of application code**.
 
 ---
 
 ## Requirements
 
-Python 3.13, a Gemini API key, and the 8 packages pinned in `requirements.txt`:
+Python 3.13, a Gemini API key, and the 10 packages pinned in `requirements.txt`:
 
 ```
 google-adk
 google-genai
+httpx
 mcp
 fastapi
 uvicorn
 pydantic
 python-dotenv
+pyyaml
 tzdata
 ```
 
@@ -507,21 +531,21 @@ python evals/score_manager.py my_manager_run
 
 ## Testing
 
-**630 tests pass in about a minute**, with no real model calls and no API key. The agents run with a fake model, and every test uses a temporary database.
+**707 tests pass in about a minute**, with no real model calls and no API key. The agents run with a fake model, and every test uses a temporary database.
 
 | Area | Tests | Share |
 |---|---|---|
-| Evaluation code and test sets | 201 | 31.9% |
-| Intake, problem types, danger words, replies | 96 | 15.2% |
-| Database, statuses, approvals | 83 | 13.2% |
-| Manager's server and assistant | 68 | 10.8% |
-| Violations, deadlines, reminders | 52 | 8.3% |
-| Accounts and passwords | 48 | 7.6% |
-| Web API, login, page, limits | 46 | 7.3% |
-| Tenant assistant | 32 | 5.1% |
-| Settings | 4 | 0.6% |
+| Evaluation code and test sets | 201 | 28.4% |
+| Violations, city notices, deadlines, reminders | 123 | 17.4% |
+| Intake, problem types, danger words, replies | 96 | 13.6% |
+| Database, statuses, approvals | 87 | 12.3% |
+| Manager's server and assistant | 68 | 9.6% |
+| Accounts and passwords | 48 | 6.8% |
+| Web API, login, page, limits | 47 | 6.6% |
+| Tenant assistant | 32 | 4.5% |
+| Settings | 5 | 0.7% |
 
-**The tests were tested too.** During development, at least **318 bugs** were planted one at a time in copies of the code, over 15 rounds. At first, 7 got through (2.2%), and tests were added for those that mattered. In the end **317 of 318 were caught (99.7%)**, and the last one had no visible effect. These rounds were run by hand and are not part of the repository.
+**The tests were tested too.** During development, at least **384 bugs** were planted one at a time in copies of the code, over 21 rounds. At first, 7 got through (1.8%), and tests were added for those that mattered. In the end **383 of 384 were caught (99.7%)**, and the last one had no visible effect. These rounds were run by hand and are not part of the repository.
 
 Some tests protect the design itself. For example, one fails if the tenant assistant's tools ever change, and another fails if an unlisted tool, such as an approve tool, appears on the manager's server.
 
@@ -553,7 +577,9 @@ After that, every merge to `main` deploys by itself. For this, save a Fly deploy
 
 ## Known Limitations
 
-- **City notices are not brought in yet.** The deadline rules, the reminders and the manager's tools are built and tested, but nothing creates a case from a city violation notice. Tenant cases have no city deadline, so the live app has no reminders to show until this is added.
+- **City notices are turned off on the live app**, because its building is invented. They were tested with a real building's public notices on a separate database.
+- **City notices cover one building.** If the city reopens a violation it had closed, our case stays closed.
+- **A certified repair is not tracked further.** If the landlord certifies a repair on the city's website, our case doesn't notice until the city closes the violation.
 - **There are no notifications.** Nobody is emailed or texted, not even about an emergency. The manager has to open the page.
 - **There is no locked test set.** See [What This Evaluation Does Not Show](#what-this-evaluation-does-not-show).
 - **Danger words can miss unusual wording**, and they are in English only.
@@ -569,22 +595,19 @@ After that, every merge to `main` deploys by itself. For this, save a Fly deploy
 
 ## Ideas for Extension
 
-### 1. Bring in city notices
-Read new violations for the building from NYC Open Data each day and open a case with its deadlines. The rules already match 99.1% of the city's dates.
-
-### 2. A locked test set
+### 1. A locked test set
 Write about 60 new messages, label them once, and run them only for a final score.
 
-### 3. Alerts for emergencies
+### 2. Alerts for emergencies
 Text or email the manager when an immediate emergency arrives, and measure how long it takes to be seen.
 
-### 4. Repeat every evaluation
+### 3. Repeat every evaluation
 Run each set at least 3 times and report the range, as was done for the danger rule.
 
-### 5. Visit times
+### 4. Visit times
 Give visits their own table, and let tenants ask for another time.
 
-### 6. Monitoring
+### 5. Monitoring
 Track failed messages, response times and model cost, without writing any tenant's words to the logs.
 
 ---

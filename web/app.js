@@ -29,7 +29,7 @@ function make(tag, settings = {}, ...children) {
 
 const badge = ([text, color]) => make("span", { className: `badge ${color}` }, text);
 const statusBadge = (status) => badge([STATUS[status] ?? status, WAITING.includes(status) ? "amber" : status === "approved" ? "green" : ""]);
-const place = (apartment) => (apartment ? `Apartment ${apartment}` : "Unknown apartment");
+const place = (apartment) => (apartment ? `Apartment ${apartment}` : "No apartment listed");
 
 // The API already sends New York time, so it must not be moved again.
 function when(text) {
@@ -175,7 +175,7 @@ function drawDetail({ case: c, history, notes }) {
     badge(URGENCY[c.urgency] ?? ["Urgency not known", "amber"]), statusBadge(c.status),
     make("p", { className: "description" }, c.description),
     make("p", { className: "quiet" }, `${c.source === "city" ? "City violation" : "From the tenant"} · ${dates.join(" · ")}`),
-    WAITING.includes(c.status) ? drawButtons(c.case_id) : null,
+    WAITING.includes(c.status) ? drawButtons(c.case_id, c.source === "city") : null,
     make("h3", {}, "Notes"),
     notes.length ? make("ul", {}, ...notes.map((n) => make("li", {}, n.text, make("p", { className: "quiet" }, `${n.written_by}, ${when(n.created_at)}`))))
       : make("p", { className: "quiet" }, "No notes yet."),
@@ -183,13 +183,15 @@ function drawDetail({ case: c, history, notes }) {
     make("ul", {}, ...history.map((h) => make("li", {}, statusBadge(h.new_status), h.reason, make("p", { className: "quiet" }, when(h.changed_at)))))));
 }
 
-function drawButtons(caseId) {
+function drawButtons(caseId, fromCity) {
   const approve = make("button", { className: "approve" }, "Approve");
   const decline = make("button", {}, "Decline…");
   const cancel = make("button", { type: "button" }, "Cancel");
   const send = make("button", { className: "decline" }, "Decline and close the case");
   const reason = make("textarea", { rows: 3, maxLength: 500, required: true });
-  const choices = make("div", { className: "buttons" }, approve, decline);
+  // The API refuses to decline a city case too. This only saves the manager a try.
+  const choices = make("div", { className: "buttons" }, approve,
+    fromCity ? make("p", { className: "quiet" }, "The city requires this repair, so it can't be declined.") : decline);
   const form = make("form", { hidden: true },
     make("label", {}, "Why are you declining it? The tenant will see this.", reason),
     make("div", { className: "buttons" }, send, cancel));

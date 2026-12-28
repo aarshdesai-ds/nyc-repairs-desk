@@ -25,3 +25,7 @@ limits:
 deadlines:
   remind_days: 3             # remind the manager this many days before a deadline
   check_seconds: 3600        # how often the app checks deadlines (one hour)
+
+city_notices:
+  building_id: ""            # the city's number for the building, in quotes; blank turns this off
+  since: 2026-01-01          # leave out violations issued before this date
