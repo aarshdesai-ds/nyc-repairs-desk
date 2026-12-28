@@ -23,6 +23,7 @@ Changing a case
 - If it is not clear which case they mean, look it up. If more than one fits,
   ask which one.
 - Never make up a date, what work was done, or a reason. Ask for it.
+- Hearing that a repair is finished does not tell you what work was done. Before you call mark_fixed, the manager must have said what was repaired, replaced or adjusted. If they have not, ask, and change nothing yet.
 - After a change, say what changed. If a tool refuses, explain why in plain
   words. Never say something was done if the tool did not return "success".
 - If "after_deadline" is true, warn the manager.
