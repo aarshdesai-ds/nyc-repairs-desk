@@ -8,9 +8,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 import api
+import approvals
 import auth
 import database
 import login_api
+from deadline_checks import check_deadlines
 
 PASSWORD = "correct horse battery"
 OPEN_TO_ALL = {"/login", "/logout", "/me"}
@@ -134,3 +136,40 @@ def test_each_problem_gets_its_own_error(result, code, detail):
     with pytest.raises(api.HTTPException) as error:
         api.finish(result)
     assert (error.value.status_code, error.value.detail) == (code, detail)
+
+
+def test_declining_needs_a_reason_that_the_tenant_can_see(connection, manager):
+    case_id = add_case(connection, "1", "awaiting_approval")
+    decline = lambda body: manager.post(f"/cases/{case_id}/decline", json=body)
+    blank = decline({"reason": "  "})
+    assert (blank.status_code, blank.json()) == (400, {"detail": "Please say why this case is declined."})
+    assert [decline(body).status_code for body in ({}, {"reason": None}, {"reason": "x" * 501})] == [422] * 3
+    assert database.get_case(connection, case_id)["status"] == "awaiting_approval"
+
+    assert decline({"reason": " Same as case 2: the lock "}).json() == {
+        "status": "success", "old_status": "awaiting_approval", "new_status": "closed"}
+    history = database.get_history(connection, case_id)
+    assert history[-1]["reason"] == "declined by manager 1: Same as case 2: the lock"
+    assert approvals.decline_reason(history) == "Same as case 2: the lock"
+    again = decline({"reason": "again"})
+    assert (again.status_code, again.json()) == (409, STALE)
+    assert manager.post("/cases/999/decline", json={"reason": "x"}).status_code == 404
+
+
+def test_the_page_cannot_choose_who_declined(connection, manager):
+    case_id = add_case(connection, "1", "needs_review")
+    manager.post(f"/cases/{case_id}/decline?user_id=2", json={"reason": "x", "user_id": 2, "user": {"user_id": 2}})
+    assert database.get_history(connection, case_id)[-1]["reason"] == "declined by manager 1: x"
+
+
+def test_reminders_are_listed_until_the_work_is_done(connection, manager, monkeypatch):
+    assert manager.get("/reminders").json() == {"count": 0, "reminders": []}
+    case_id = add_case(connection, "1", "awaiting_approval", source="city", correct_by=date(2027, 1, 20))
+    with monkeypatch.context() as patch:
+        patch.setattr(database, "utc_now", lambda: "2027-01-19T03:08:33+00:00")
+        check_deadlines(connection, date(2027, 1, 18))
+    assert manager.get("/reminders").json() == {"count": 1, "reminders": [{
+        "case_id": case_id, "apartment": "3B", "description": "case 1", "status": "awaiting_approval",
+        "kind": "due_soon", "deadline": "2027-01-20", "created_at": "2027-01-18 22:08"}]}
+    manager.post(f"/cases/{case_id}/decline", json={"reason": "x"})
+    assert manager.get("/reminders").json()["count"] == 0

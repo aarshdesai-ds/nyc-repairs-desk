@@ -1,15 +1,20 @@
 from contextlib import closing
 
 from fastapi import Depends, FastAPI, HTTPException
+from pydantic import BaseModel, Field
 
-from database import DATABASE_FILE, connect, create_tables, find_cases, get_case, get_history, get_notes
+from database import DATABASE_FILE, connect, create_tables, find_cases, get_case, get_history, get_notes, get_reminders
 from login_api import require_manager, router
 from statuses import ALLOWED_MOVES
 from times import local_time
-from approvals import approve_case
+from approvals import approve_case, decline_case
 
 app = FastAPI(title="Repairs desk")
 app.include_router(router)
+
+class DeclineForm(BaseModel):
+    """What the Decline button sends."""
+    reason: str = Field(max_length=500, description="Why it is declined. The tenant will see this.")
 
 def finish(result):
     """Turn the result of an approval into an answer for the browser.
@@ -66,3 +71,21 @@ def approve(case_id: int, user: dict = Depends(require_manager)) -> dict:
         create_tables(connection)
         result = approve_case(connection, case_id, user['user_id'])
     return finish(result)
+
+@app.post("/cases/{case_id}/decline")
+def decline(case_id: int, form: DeclineForm, user: dict = Depends(require_manager)) -> dict:
+    """Decline a waiting case. The tenant can see the reason."""
+    with closing(connect(DATABASE_FILE)) as connection:
+        create_tables(connection)
+        result = decline_case(connection, case_id, user['user_id'], form.reason)
+    return finish(result)
+
+@app.get("/reminders")
+def list_reminders(user: dict = Depends(require_manager)) -> dict:
+    """List the deadline reminders that still matter."""
+    with closing(connect(DATABASE_FILE)) as connection:
+        create_tables(connection)
+        reminders = get_reminders(connection)
+    for reminder in reminders:
+        reminder['created_at'] = local_time(reminder['created_at'])
+    return {"count": len(reminders), "reminders": reminders}
