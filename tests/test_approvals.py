@@ -28,11 +28,11 @@ def connection():
         yield connection
 
 
-def add_case(connection, status, urgency="NON EMERGENCY"):
+def add_case(connection, status, urgency="NON EMERGENCY", source="tenant"):
     case_id = database.create_case(
         connection,
         {
-            "source": "tenant",
+            "source": source,
             "source_id": status,
             "description": "x",
             "apartment": "3B",
@@ -138,3 +138,31 @@ def test_the_reason_for_declining_can_be_found_again(connection):
 )
 def test_other_cases_have_no_reason_for_declining(reasons):
     assert approvals.decline_reason([{"reason": reason} for reason in reasons]) == ""
+
+
+# ---------- cases from the city ----------
+
+
+@pytest.mark.parametrize("status", ["awaiting_approval", "needs_review"])
+def test_a_city_case_cannot_be_declined(connection, status):
+    case_id = add_case(connection, status, source="city")
+    before = database.get_history(connection, case_id)
+    assert approvals.decline_case(connection, case_id, 7, "too expensive") == {
+        "status": "invalid",
+        "reason": "The city requires this repair, so it can't be declined.",
+    }
+    assert database.get_case(connection, case_id)["status"] == status
+    assert database.get_history(connection, case_id) == before
+
+
+def test_a_city_case_can_still_be_approved(connection):
+    case_id = add_case(connection, "awaiting_approval", source="city")
+    assert approvals.approve_case(connection, case_id, 7)["status"] == "success"
+
+
+def test_a_city_case_that_moved_on_says_so(connection):
+    case_id = add_case(connection, "approved", source="city")
+    assert approvals.decline_case(connection, case_id, 7, "x") == {
+        "status": "not_allowed",
+        "current_status": "approved",
+    }

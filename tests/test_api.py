@@ -218,6 +218,16 @@ def test_the_page_cannot_choose_who_declined(connection, manager):
     assert database.get_history(connection, case_id)[-1]["reason"] == "declined by manager 1: x"
 
 
+def test_a_manager_is_told_why_a_city_case_cannot_be_declined(connection, manager):
+    case_id = add_case(connection, "1", "awaiting_approval", source="city")
+    answer = manager.post(f"/cases/{case_id}/decline", json={"reason": "too expensive"})
+    assert (answer.status_code, answer.json()) == (
+        400,
+        {"detail": "The city requires this repair, so it can't be declined."},
+    )
+    assert database.get_case(connection, case_id)["status"] == "awaiting_approval"
+
+
 def test_reminders_are_listed_until_the_work_is_done(connection, manager, monkeypatch):
     assert manager.get("/reminders").json() == {"count": 0, "reminders": []}
     case_id = add_case(
