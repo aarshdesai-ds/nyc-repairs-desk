@@ -240,7 +240,7 @@ def test_reminders_are_listed_until_the_work_is_done(connection, manager, monkey
             }
         ],
     }
-    manager.post(f"/cases/{case_id}/decline", json={"reason": "x"})
+    database.change_status(connection, case_id, "closed", "the city closed it")
     assert manager.get("/reminders").json()["count"] == 0
 
 

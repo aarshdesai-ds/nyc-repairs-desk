@@ -4,6 +4,9 @@ from contextlib import closing
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import httpx
+
+from repairs_desk.deadlines.city_notices import fetch_violations, import_notices
 from repairs_desk.deadlines.deadline_checks import check_deadlines
 from repairs_desk.storage.database import DATABASE_FILE, PROJECT_DIR, connect, create_tables
 from repairs_desk.utils.config import config as app_config
@@ -11,6 +14,8 @@ from repairs_desk.utils.config import config as app_config
 NEW_YORK = ZoneInfo("America/New_York")
 logger = logging.getLogger(__name__)
 CHECK_SECONDS = app_config["deadlines"]["check_seconds"]
+BUILDING_ID = app_config["city_notices"]["building_id"]
+NOTICES_SINCE = app_config["city_notices"]["since"]
 
 
 async def check_every_hour():
@@ -26,6 +31,30 @@ async def check_every_hour():
         await asyncio.sleep(CHECK_SECONDS)
 
 
+def update_notices(connection):
+    """Save a case for every new city violation at our building.
+
+    If the city can't be reached, this is logged and the next run tries
+    again.
+
+    Args:
+        connection: An open connection from connect, with its tables.
+
+    Returns:
+        A list of the new cases. Empty if no building is set.
+    """
+    if not BUILDING_ID:
+        return []
+    try:
+        rows = fetch_violations(BUILDING_ID, NOTICES_SINCE)
+    except (httpx.HTTPError, ValueError):
+        logger.exception("Could not get the city's violations")
+        return []
+    new_cases = import_notices(connection, rows)
+    logger.info("City notices: %d new cases", len(new_cases))
+    return new_cases
+
+
 def main():
     """Run today's deadline check on the real database.
 
@@ -35,6 +64,7 @@ def main():
     today = datetime.now(NEW_YORK).date()
     with closing(connect(DATABASE_FILE)) as connection:
         create_tables(connection)
+        update_notices(connection)
         reminders = check_deadlines(connection, today)
     logger.info("Deadline check for %s: %d new reminders", today, len(reminders))
     for reminder in reminders:

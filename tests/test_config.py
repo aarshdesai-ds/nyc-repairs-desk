@@ -1,5 +1,7 @@
 """config.yaml holds the model settings and the working limits; the code reads them from there."""
 
+from datetime import date
+
 from repairs_desk.agents import intake_agent, manager_agent, tenant_agent
 from repairs_desk.api import login_api, message_limit
 from repairs_desk.auth import auth
@@ -63,3 +65,11 @@ def test_the_limits_come_from_the_config():
     assert auth.SESSION_HOURS == limits["session_hours"]
     assert deadline_checks.REMIND_DAYS == config["deadlines"]["remind_days"]
     assert daily_check.CHECK_SECONDS == config["deadlines"]["check_seconds"]
+    assert daily_check.BUILDING_ID == config["city_notices"]["building_id"]
+    assert daily_check.NOTICES_SINCE == config["city_notices"]["since"]
+
+
+def test_the_city_notice_settings_have_the_right_types():
+    # Without quotes YAML reads a building ID as a number, and the city is never asked.
+    assert isinstance(config["city_notices"]["building_id"], str)
+    assert isinstance(config["city_notices"]["since"], date)
