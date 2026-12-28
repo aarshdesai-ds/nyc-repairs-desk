@@ -8,6 +8,7 @@ from repairs_desk.agents import manager_agent, manager_server
 
 def test_the_agent_gets_every_tool_the_server_has():
     """A wrong name in tool_filter hides a tool without any error."""
+
     async def names():
         try:
             return {tool.name for tool in await manager_agent.manager_tools.get_tools()}

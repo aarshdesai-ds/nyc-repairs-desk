@@ -38,6 +38,7 @@ _lock = Lock()
 
 class LoginForm(BaseModel):
     """What the login page sends."""
+
     email: str = Field(max_length=254)
     password: str = Field(max_length=MAX_PASSWORD_LENGTH)
 
@@ -125,7 +126,9 @@ def login(form: LoginForm, request: Request, response: Response) -> dict:
     """Log in, and remember it in a cookie."""
     key = (client_address(request), clean_email(form.email))
     if not allow_attempt(key):
-        raise HTTPException(status_code=429, detail="Too many attempts. Please try again in 15 minutes.")
+        raise HTTPException(
+            status_code=429, detail="Too many attempts. Please try again in 15 minutes."
+        )
     with closing(connect(DATABASE_FILE)) as connection:
         create_tables(connection)
         result = log_in(connection, form.email, form.password)
@@ -137,7 +140,9 @@ def login(form: LoginForm, request: Request, response: Response) -> dict:
 
 
 @router.post("/logout")
-def logout(response: Response, repairs_session: str = Cookie(default="", include_in_schema=False)) -> dict:
+def logout(
+    response: Response, repairs_session: str = Cookie(default="", include_in_schema=False)
+) -> dict:
     """End the login session and remove the cookie."""
     if repairs_session:
         with closing(connect(DATABASE_FILE)) as connection:

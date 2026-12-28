@@ -86,8 +86,12 @@ def public_user(row):
 
     The password hash is left out on purpose.
     """
-    return {"user_id": row["user_id"], "email": row["email"],
-            "role": row["role"], "apartment": row["apartment"]}
+    return {
+        "user_id": row["user_id"],
+        "email": row["email"],
+        "role": row["role"],
+        "apartment": row["apartment"],
+    }
 
 
 def password_problem(password):

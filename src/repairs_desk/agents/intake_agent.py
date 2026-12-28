@@ -1,4 +1,3 @@
-
 from typing import Literal
 
 from google.adk.agents import LlmAgent
@@ -60,11 +59,21 @@ Safety
 Problem types
 """
 
+
 class IntakeResult(BaseModel):
     """What the Intake agent found in one tenant message."""
-    problems: list[str] = Field(... , description = "Problem types described in the message, copied exactly from the list. Empty if there are none.")
-    needs_details: bool = Field(... , description = "True only if a problem is too vague to choose a type.")
-    special: Literal['none', 'danger_not_listed', 'not_a_repair'] = Field(... , description = "Use none for a normal repair message.")
+
+    problems: list[str] = Field(
+        ...,
+        description="Problem types described in the message, copied exactly from the list. Empty if there are none.",
+    )
+    needs_details: bool = Field(
+        ..., description="True only if a problem is too vague to choose a type."
+    )
+    special: Literal["none", "danger_not_listed", "not_a_repair"] = Field(
+        ..., description="Use none for a normal repair message."
+    )
+
 
 def build_instruction(labels):
     """Write the agent's instruction: the rules, then the problem list.
@@ -81,19 +90,20 @@ def build_instruction(labels):
     labels_text = "\n".join(lines)
     return f"{RULES}\n{labels_text}"
 
+
 CATALOG = load_catalog(CATALOG_FILE)
 
 catalog_labels = list(CATALOG.keys())
 
 intake_agent = LlmAgent(
-    name = "intake_agent",
-    model = app_config["llm"]["model"],
-    description =  "Sorts a tenant's message into repair problems.",
-    instruction= build_instruction(catalog_labels),
-    output_schema = IntakeResult,
-    output_key = "intake",
-    generate_content_config = types.GenerateContentConfig(
-        temperature = app_config["llm"]["temperature"],
-        max_output_tokens = app_config["llm"]["max_output_tokens"]
-    )
+    name="intake_agent",
+    model=app_config["llm"]["model"],
+    description="Sorts a tenant's message into repair problems.",
+    instruction=build_instruction(catalog_labels),
+    output_schema=IntakeResult,
+    output_key="intake",
+    generate_content_config=types.GenerateContentConfig(
+        temperature=app_config["llm"]["temperature"],
+        max_output_tokens=app_config["llm"]["max_output_tokens"],
+    ),
 )

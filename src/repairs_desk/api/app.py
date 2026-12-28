@@ -28,7 +28,8 @@ from repairs_desk.storage.database import (
 from repairs_desk.utils.times import local_time
 
 logger = logging.getLogger(__name__)
-runner = InMemoryRunner(agent = tenant_agent, app_name = APP_NAME)
+runner = InMemoryRunner(agent=tenant_agent, app_name=APP_NAME)
+
 
 @asynccontextmanager
 async def lifespan(app):
@@ -37,18 +38,26 @@ async def lifespan(app):
     yield
     task.cancel()
 
+
 app = FastAPI(title="Repairs desk", lifespan=lifespan)
 app.include_router(router)
 app.include_router(page_router)
 
+
 class DeclineForm(BaseModel):
     """What the Decline button sends."""
+
     reason: str = Field(max_length=500, description="Why it is declined. The tenant will see this.")
+
 
 class ChatForm(BaseModel):
     """What the chat page sends."""
-    chat_id: str = Field(min_length=1, max_length=64, description="Made up by the page for each visit.")
+
+    chat_id: str = Field(
+        min_length=1, max_length=64, description="Made up by the page for each visit."
+    )
     message: str = Field(max_length=2000)
+
 
 def finish(result):
     """Turn the result of an approval into an answer for the browser.
@@ -59,13 +68,17 @@ def finish(result):
     Returns:
         The same dict if it worked. Otherwise it raises the right error.
     """
-    if result['status'] == "success":
+    if result["status"] == "success":
         return result
-    elif result['status'] == "not_found":
+    elif result["status"] == "not_found":
         raise HTTPException(status_code=404, detail="There is no such case.")
-    elif result['status'] == "invalid":
+    elif result["status"] == "invalid":
         raise HTTPException(status_code=400, detail=result["reason"])
-    raise HTTPException(status_code=409, detail="This case is no longer waiting. Refresh the page to see what changed.")
+    raise HTTPException(
+        status_code=409,
+        detail="This case is no longer waiting. Refresh the page to see what changed.",
+    )
+
 
 @app.get("/cases")
 def list_cases(status: str = "", user: dict = Depends(require_manager)) -> dict:
@@ -76,9 +89,10 @@ def list_cases(status: str = "", user: dict = Depends(require_manager)) -> dict:
         create_tables(connection)
         cases = find_cases(connection, status or None)
     for case in cases:
-        case['created_at'] = local_time(case['created_at'])
-        case['updated_at'] = local_time(case['updated_at'])
+        case["created_at"] = local_time(case["created_at"])
+        case["updated_at"] = local_time(case["updated_at"])
     return {"count": len(cases), "cases": cases}
+
 
 @app.get("/cases/{case_id}")
 def show_case(case_id: int, user: dict = Depends(require_manager)) -> dict:
@@ -90,29 +104,32 @@ def show_case(case_id: int, user: dict = Depends(require_manager)) -> dict:
             raise HTTPException(status_code=404, detail="There is no such case.")
         history = get_history(connection, case_id)
         notes = get_notes(connection, case_id)
-    case['created_at'] = local_time(case['created_at'])
-    case['updated_at'] = local_time(case['updated_at'])
+    case["created_at"] = local_time(case["created_at"])
+    case["updated_at"] = local_time(case["updated_at"])
     for entry in history:
-        entry['changed_at'] = local_time(entry['changed_at'])
+        entry["changed_at"] = local_time(entry["changed_at"])
     for note in notes:
-        note['created_at'] = local_time(note['created_at'])
+        note["created_at"] = local_time(note["created_at"])
     return {"case": case, "history": history, "notes": notes}
+
 
 @app.post("/cases/{case_id}/approve")
 def approve(case_id: int, user: dict = Depends(require_manager)) -> dict:
     """Approve a case that is waiting for the manager."""
     with closing(connect(DATABASE_FILE)) as connection:
         create_tables(connection)
-        result = approve_case(connection, case_id, user['user_id'])
+        result = approve_case(connection, case_id, user["user_id"])
     return finish(result)
+
 
 @app.post("/cases/{case_id}/decline")
 def decline(case_id: int, form: DeclineForm, user: dict = Depends(require_manager)) -> dict:
     """Decline a waiting case. The tenant can see the reason."""
     with closing(connect(DATABASE_FILE)) as connection:
         create_tables(connection)
-        result = decline_case(connection, case_id, user['user_id'], form.reason)
+        result = decline_case(connection, case_id, user["user_id"], form.reason)
     return finish(result)
+
 
 @app.get("/reminders")
 def list_reminders(user: dict = Depends(require_manager)) -> dict:
@@ -121,8 +138,9 @@ def list_reminders(user: dict = Depends(require_manager)) -> dict:
         create_tables(connection)
         reminders = get_reminders(connection)
     for reminder in reminders:
-        reminder['created_at'] = local_time(reminder['created_at'])
+        reminder["created_at"] = local_time(reminder["created_at"])
     return {"count": len(reminders), "reminders": reminders}
+
 
 async def open_chat(user_id, apartment, chat_id):
     """Find a tenant's chat, or start it if this is the first message.
@@ -135,24 +153,34 @@ async def open_chat(user_id, apartment, chat_id):
     Returns:
         The chat's ADK session.
     """
-    result = await runner.session_service.get_session(app_name = APP_NAME, user_id = user_id, session_id = chat_id)
+    result = await runner.session_service.get_session(
+        app_name=APP_NAME, user_id=user_id, session_id=chat_id
+    )
     if result is not None:
         return result
-    result = await runner.session_service.create_session(app_name = APP_NAME, user_id=user_id, session_id= chat_id, state = {"apartment": apartment})
+    result = await runner.session_service.create_session(
+        app_name=APP_NAME, user_id=user_id, session_id=chat_id, state={"apartment": apartment}
+    )
     return result
+
 
 @app.post("/chat")
 async def chat(form: ChatForm, user: dict = Depends(require_tenant)) -> dict:
     """Send a tenant's message to the agent and return its reply."""
     if not form.message.strip():
         raise HTTPException(status_code=400, detail="Please type a message.")
-    user_id = str(user['user_id'])
+    user_id = str(user["user_id"])
     if not allow_message(user_id, time.monotonic()):
-        raise HTTPException(status_code=429, detail="You've sent a lot of messages. Please try again later. If anyone is in danger, call 911 now.")
+        raise HTTPException(
+            status_code=429,
+            detail="You've sent a lot of messages. Please try again later. If anyone is in danger, call 911 now.",
+        )
     try:
-        session = await open_chat(user_id = user_id, apartment = user['apartment'], chat_id = form.chat_id)
+        session = await open_chat(
+            user_id=user_id, apartment=user["apartment"], chat_id=form.chat_id
+        )
         reply = await send_message(runner, user_id, session.id, form.message.strip())
     except Exception:
         logger.exception("The tenant chat failed")
         reply = ERROR_TEXT
-    return {'reply': reply}
+    return {"reply": reply}

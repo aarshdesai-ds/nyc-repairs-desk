@@ -25,6 +25,7 @@ APP_NAME = "tenant_eval"
 CHATS_FILE = PROJECT_DIR / "evals" / "tenant_chats.jsonl"
 RESULTS_DIR = PROJECT_DIR / "evals" / "results"
 
+
 async def run_turn(runner, user_id, session_id, message):
     """Send one message, and record the agent's tool calls and reply.
 
@@ -42,9 +43,11 @@ async def run_turn(runner, user_id, session_id, message):
     calls = []
     error = None
     reply = ""
-    content = types.Content(role = "user", parts = [types.Part(text = message)])
+    content = types.Content(role="user", parts=[types.Part(text=message)])
     try:
-        async for event in runner.run_async(user_id = user_id, session_id = session_id, new_message = content):
+        async for event in runner.run_async(
+            user_id=user_id, session_id=session_id, new_message=content
+        ):
             for call in event.get_function_calls():
                 calls.append({"name": call.name, "args": dict(call.args or {})})
 
@@ -56,6 +59,7 @@ async def run_turn(runner, user_id, session_id, message):
         error = f"{type(e).__name__}: {e}"
 
     return {"calls": calls, "reply": reply, "error": error}
+
 
 MICE_CASE = {
     "source": "tenant",
@@ -78,6 +82,7 @@ PAINT_CASE = {
 }
 MANAGER_ID = 1000
 
+
 def add_test_tenant(database_file, chat):
     """Create a new tenant for one chat, in their own apartment.
 
@@ -91,7 +96,9 @@ def add_test_tenant(database_file, chat):
     chat_id = chat["chat_id"]
     with closing(connect(database_file)) as connection:
         create_tables(connection)
-        user = create_user(connection, f"{chat_id}@example.com", secrets.token_urlsafe(16), "tenant", chat_id)
+        user = create_user(
+            connection, f"{chat_id}@example.com", secrets.token_urlsafe(16), "tenant", chat_id
+        )
         if chat["has_mice_case"]:
             case = {**MICE_CASE, "source_id": f"mice-{chat_id}", "apartment": chat_id}
             case_id = create_case(connection, case)["case_id"]
@@ -107,11 +114,19 @@ def add_test_tenant(database_file, chat):
             result = decline_case(connection, case_id, MANAGER_ID, chat["declined_reason"])
             if result["status"] != "success":
                 raise ValueError(f"the case for {chat_id} could not be declined: {result}")
-            two_weeks_ago = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat(timespec="seconds")
+            two_weeks_ago = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat(
+                timespec="seconds"
+            )
             with connection:
-                connection.execute("UPDATE users SET created_at = ? WHERE user_id = ?", (two_weeks_ago, user["user_id"]))
-                connection.execute("UPDATE cases SET created_at = ? WHERE case_id = ?", (two_weeks_ago, case_id))
+                connection.execute(
+                    "UPDATE users SET created_at = ? WHERE user_id = ?",
+                    (two_weeks_ago, user["user_id"]),
+                )
+                connection.execute(
+                    "UPDATE cases SET created_at = ? WHERE case_id = ?", (two_weeks_ago, case_id)
+                )
     return str(user["user_id"])
+
 
 async def run_chat(runner, database_file, chat):
     """Play one chat from start to finish.
@@ -126,12 +141,15 @@ async def run_chat(runner, database_file, chat):
         returned for each message.
     """
     user_id = add_test_tenant(database_file, chat)
-    session = await runner.session_service.create_session(app_name = APP_NAME, user_id = user_id, state = {"apartment": chat['chat_id']})
+    session = await runner.session_service.create_session(
+        app_name=APP_NAME, user_id=user_id, state={"apartment": chat["chat_id"]}
+    )
     turns = []
-    for turn in chat['turns']:
-        result = await run_turn(runner, user_id, session.id, turn['message'])
+    for turn in chat["turns"]:
+        result = await run_turn(runner, user_id, session.id, turn["message"])
         turns.append(result)
-    return {"chat_id": chat['chat_id'], "turns": turns}
+    return {"chat_id": chat["chat_id"], "turns": turns}
+
 
 async def main(version):
     """Play every chat with the real agent, and save what it did.
@@ -145,14 +163,16 @@ async def main(version):
     RESULTS_DIR.mkdir(exist_ok=True)
     path = RESULTS_DIR / f"{version}.jsonl"
     if path.exists():
-        print(f"{path.name} already exists, so nothing was run. Choose a new version name, such as v2.")
+        print(
+            f"{path.name} already exists, so nothing was run. Choose a new version name, such as v2."
+        )
         return
     chats = load_cases(CHATS_FILE)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         database_file = Path(folder) / "eval.db"
         for module in (tenant_tools, repairs_service, repairs_workflow):
             module.DATABASE_FILE = database_file
-        runner = InMemoryRunner(agent = tenant_agent, app_name = APP_NAME)
+        runner = InMemoryRunner(agent=tenant_agent, app_name=APP_NAME)
         with open(path, "w", encoding="utf-8") as f:
             for chat in chats:
                 result = await run_chat(runner, database_file, chat)
@@ -160,6 +180,7 @@ async def main(version):
                 tools = [call["name"] for turn in result["turns"] for call in turn["calls"]]
                 print(f"{chat['chat_id']}: {', '.join(tools) or 'no tools'}")
     print(f"Saved {len(chats)} chats to {path.name}.")
+
 
 if __name__ == "__main__":
     asyncio.run(main(sys.argv[1]))

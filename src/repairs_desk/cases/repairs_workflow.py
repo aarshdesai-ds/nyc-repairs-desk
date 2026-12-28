@@ -23,12 +23,13 @@ def record_cases(ctx: Context, node_input: dict):
     with closing(connect(DATABASE_FILE)) as connection:
         create_tables(connection)
         saved_cases = save_cases(connection, plans)
-    case_ids = [case['case_id'] for case in saved_cases]
+    case_ids = [case["case_id"] for case in saved_cases]
     return {"case_ids": case_ids}
 
+
 repairs_workflow = Workflow(
-    name = "repairs_workflow",
-    edges= [
+    name="repairs_workflow",
+    edges=[
         ("START", intake_agent, record_cases),
     ],
 )

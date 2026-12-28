@@ -31,9 +31,11 @@ mcp = MCPServer(
 
 TODAY = None
 
+
 def _today():
     """Return today's date in New York, or the pretend date used by the evals."""
     return TODAY or datetime.now(NEW_YORK).date()
+
 
 def _summary(case):
     """Return the parts of a case the manager needs in a list."""
@@ -48,6 +50,7 @@ def _summary(case):
         "correct_by": case["correct_by"],
         "reported_at": local_time(case["created_at"]),
     }
+
 
 @mcp.tool()
 def list_cases(status: str = "") -> dict:
@@ -74,6 +77,7 @@ def list_cases(status: str = "") -> dict:
     cases = [_summary(case) for case in rows]
     return {"status": "success", "count": len(cases), "cases": cases}
 
+
 @mcp.tool()
 def list_due_cases(days_ahead: int = 3) -> dict:
     """List open cases whose deadline is close or already missed.
@@ -99,8 +103,15 @@ def list_due_cases(days_ahead: int = 3) -> dict:
         rows = due_cases(connection, today, days_ahead)
     cases = []
     for row in rows:
-        cases.append({**_summary(row), "next_deadline": row['next_deadline'], "overdue": row['next_deadline'] < today.isoformat()})
+        cases.append(
+            {
+                **_summary(row),
+                "next_deadline": row["next_deadline"],
+                "overdue": row["next_deadline"] < today.isoformat(),
+            }
+        )
     return {"status": "success", "today": today.isoformat(), "count": len(cases), "cases": cases}
+
 
 @mcp.tool()
 def get_case_details(case_id: int) -> dict:
@@ -128,7 +139,13 @@ def get_case_details(case_id: int) -> dict:
         change["changed_at"] = local_time(change["changed_at"])
     for note in notes:
         note["created_at"] = local_time(note["created_at"])
-    return {"status": "success", "case": {**_summary(case), "certify_by": case["certify_by"]}, "history": history, "notes": notes}
+    return {
+        "status": "success",
+        "case": {**_summary(case), "certify_by": case["certify_by"]},
+        "history": history,
+        "notes": notes,
+    }
+
 
 @mcp.tool()
 def schedule_repair(case_id: int, visit_date: str) -> dict:
@@ -150,18 +167,32 @@ def schedule_repair(case_id: int, visit_date: str) -> dict:
     try:
         visit = date.fromisoformat(visit_date.strip())
     except ValueError:
-        return {"status": "invalid", "reason": "visit_date must be a real date, such as 2027-01-20."}
+        return {
+            "status": "invalid",
+            "reason": "visit_date must be a real date, such as 2027-01-20.",
+        }
     today = _today()
     if visit < today:
-        return {"status": "invalid", "reason": f"That date has passed. Today is {today.isoformat()}."}
+        return {
+            "status": "invalid",
+            "reason": f"That date has passed. Today is {today.isoformat()}.",
+        }
     with closing(connect(DATABASE_FILE)) as connection:
         create_tables(connection)
-        result = change_status(connection, case_id, "scheduled", f"repair scheduled for {visit.isoformat()}")
-        if result['status'] != "success":
+        result = change_status(
+            connection, case_id, "scheduled", f"repair scheduled for {visit.isoformat()}"
+        )
+        if result["status"] != "success":
             return result
         case = get_case(connection, case_id)
-    after_deadline = bool(case['correct_by'] and visit.isoformat() > case['correct_by'])
-    return {"status": "success", "case_id": case_id, "visit_date": visit.isoformat(), "after_deadline": after_deadline}
+    after_deadline = bool(case["correct_by"] and visit.isoformat() > case["correct_by"])
+    return {
+        "status": "success",
+        "case_id": case_id,
+        "visit_date": visit.isoformat(),
+        "after_deadline": after_deadline,
+    }
+
 
 @mcp.tool()
 def cancel_visit(case_id: int, reason: str) -> dict:
@@ -186,9 +217,14 @@ def cancel_visit(case_id: int, reason: str) -> dict:
         case = get_case(connection, case_id)
         if case is None:
             return {"status": "not_found"}
-        if case['status'] != "scheduled":
-            return {"status": "not_allowed", "current_status": case["status"], "reason": "This case has no booked visit."}
+        if case["status"] != "scheduled":
+            return {
+                "status": "not_allowed",
+                "current_status": case["status"],
+                "reason": "This case has no booked visit.",
+            }
         return change_status(connection, case_id, "approved", f"visit cancelled: {cleaned_reason}")
+
 
 @mcp.tool()
 def mark_fixed(case_id: int, work_done: str) -> dict:
@@ -212,6 +248,7 @@ def mark_fixed(case_id: int, work_done: str) -> dict:
         result = change_status(connection, case_id, "fixed", cleaned_work)
     return result
 
+
 @mcp.tool()
 def close_case(case_id: int, reason: str) -> dict:
     """Close a case after the repair has been done.
@@ -234,9 +271,14 @@ def close_case(case_id: int, reason: str) -> dict:
         case = get_case(connection, case_id)
         if case is None:
             return {"status": "not_found"}
-        if case['status'] != "fixed":
-            return {"status": "not_allowed", "current_status": case["status"], "reason": "Only fixed cases can be closed here. Declining a case is done with the buttons."}
+        if case["status"] != "fixed":
+            return {
+                "status": "not_allowed",
+                "current_status": case["status"],
+                "reason": "Only fixed cases can be closed here. Declining a case is done with the buttons.",
+            }
         return change_status(connection, case_id, "closed", cleaned_reason)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

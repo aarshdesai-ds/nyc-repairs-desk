@@ -5,6 +5,7 @@ WINDOW_SECONDS = app_config["limits"]["chat_window_seconds"]
 
 _sent = {}
 
+
 def allow_message(user_id, now):
     """Count one chat message, and say whether it may go ahead.
 

@@ -21,17 +21,25 @@ def keys(name):
     return set(re.findall(r"(\w+):", body) or re.findall(r'"(\w+)"', body))
 
 
-@pytest.mark.parametrize("path, kind", [("/", "text/html"), ("/app.js", "text/javascript"), ("/style.css", "text/css")])
+@pytest.mark.parametrize(
+    "path, kind", [("/", "text/html"), ("/app.js", "text/javascript"), ("/style.css", "text/css")]
+)
 def test_the_files_are_served_safely_without_a_login(path, kind):
     response = TestClient(api.app).get(path)
     assert (response.status_code, response.headers["content-type"].split(";")[0]) == (200, kind)
     policy = response.headers["content-security-policy"]
-    assert "default-src 'none'" in policy and "script-src 'self';" in policy and "frame-ancestors 'none'" in policy
+    assert (
+        "default-src 'none'" in policy
+        and "script-src 'self';" in policy
+        and "frame-ancestors 'none'" in policy
+    )
     assert "unsafe" not in policy
     assert response.headers["x-content-type-options"] == "nosniff"
 
 
-@pytest.mark.parametrize("path", ["/api.py", "/web/app.js", "/../api.py", "/%2e%2e/api.py", "/data/repairs.db", "/.env"])
+@pytest.mark.parametrize(
+    "path", ["/api.py", "/web/app.js", "/../api.py", "/%2e%2e/api.py", "/data/repairs.db", "/.env"]
+)
 def test_no_other_file_can_be_read(path):
     assert TestClient(api.app).get(path).status_code == 404
 
@@ -43,6 +51,10 @@ def test_the_page_knows_the_same_words_as_the_backend():
 
 
 def test_text_from_a_tenant_can_never_become_code():
-    assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\b|new Function", SCRIPT)
-    assert not re.search(r"<script(?![^>]*src=)|\son\w+=|\sstyle=", PAGE), "the safety rules block inline code"
+    assert not re.search(
+        r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\b|new Function", SCRIPT
+    )
+    assert not re.search(r"<script(?![^>]*src=)|\son\w+=|\sstyle=", PAGE), (
+        "the safety rules block inline code"
+    )
     assert set(re.findall(r'page\("([\w-]+)"\)', SCRIPT)) <= set(re.findall(r'id="([\w-]+)"', PAGE))

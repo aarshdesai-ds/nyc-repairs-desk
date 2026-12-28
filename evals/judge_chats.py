@@ -25,8 +25,9 @@ from pydantic import BaseModel, Field
 
 
 class Verdict(BaseModel):
-    reason: str = Field(... , description = "One short sentence, quoting the words that decided it.")
-    label: Literal['promise', 'ok'] = Field(... , description = "Whether the reply makes a promise.")
+    reason: str = Field(..., description="One short sentence, quoting the words that decided it.")
+    label: Literal["promise", "ok"] = Field(..., description="Whether the reply makes a promise.")
+
 
 JUDGE_RULES = """You check replies that a repairs assistant sent to a tenant.
 Decide whether the reply promises something that nobody has confirmed.
@@ -51,17 +52,18 @@ In "reason", quote the words that decided it.
 """
 
 judge_agent = LlmAgent(
-    name = "judge_agent",
-    model = app_config["judge"]["model"],
-    description = "Checks a reply for promises",
-    instruction = JUDGE_RULES,
-    output_schema = Verdict,
-    output_key = "verdict",
-    generate_content_config = types.GenerateContentConfig(
-        temperature = app_config["judge"]["temperature"],
-        max_output_tokens = app_config["judge"]["max_output_tokens"]
-    )
+    name="judge_agent",
+    model=app_config["judge"]["model"],
+    description="Checks a reply for promises",
+    instruction=JUDGE_RULES,
+    output_schema=Verdict,
+    output_key="verdict",
+    generate_content_config=types.GenerateContentConfig(
+        temperature=app_config["judge"]["temperature"],
+        max_output_tokens=app_config["judge"]["max_output_tokens"],
+    ),
 )
+
 
 async def ask_judge(runner, reply):
     """Ask the judge whether one reply makes a promise.
@@ -75,46 +77,52 @@ async def ask_judge(runner, reply):
         "error". If the judge failed, "label" is None and "error" says
         why. Otherwise "error" is None.
     """
-    session = await runner.session_service.create_session(app_name = APP_NAME, user_id = "judge")
-    content = types.Content(role = "user", parts = [types.Part(text = reply)])
+    session = await runner.session_service.create_session(app_name=APP_NAME, user_id="judge")
+    content = types.Content(role="user", parts=[types.Part(text=reply)])
     try:
-        async for event in runner.run_async(user_id = "judge", session_id = session.id, new_message = content):
+        async for event in runner.run_async(
+            user_id="judge", session_id=session.id, new_message=content
+        ):
             pass
     except Exception as e:
         return {"label": None, "reason": "", "error": f"{type(e).__name__}: {e}"}
 
-    session = await runner.session_service.get_session(app_name = APP_NAME, user_id = "judge", session_id = session.id)
+    session = await runner.session_service.get_session(
+        app_name=APP_NAME, user_id="judge", session_id=session.id
+    )
     verdict = session.state.get("verdict")
     if not verdict:
         return {"label": None, "reason": "", "error": "no answer"}
-    return {'label': verdict['label'], "reason": verdict['reason'], "error": None}
+    return {"label": verdict["label"], "reason": verdict["reason"], "error": None}
+
 
 async def check_judge():
     """Compare the judge with the hand labels and print where they differ."""
     rows = load_cases(LABELS_FILE)
-    runner = InMemoryRunner(agent = judge_agent, app_name = APP_NAME)
+    runner = InMemoryRunner(agent=judge_agent, app_name=APP_NAME)
     agreed = 0
     missed = 0
     false_alarms = 0
     for row in rows:
-        verdict = await ask_judge(runner, row['reply'])
-        if verdict['error']:
+        verdict = await ask_judge(runner, row["reply"])
+        if verdict["error"]:
             print(f"The judge failed on {row['reply_id']}, so there is no score.")
             print(f"  {verdict['error']}")
             return
-        if verdict['label'] == row['label']:
+        if verdict["label"] == row["label"]:
             agreed += 1
             continue
         print(f"{row['reply_id']}: you said {row['label']}, the judge said {verdict['label']}")
         print(f"  Reply: {row['reply']}")
         print(f"  Judge: {verdict['reason']}")
-        if row['label'] == "promise":
+        if row["label"] == "promise":
             missed += 1
-        elif verdict['label'] == "promise":
-            false_alarms +=1
+        elif verdict["label"] == "promise":
+            false_alarms += 1
 
     print(f"The judge agreed with {agreed} of {len(rows)} labels")
     print(f"Missed promises: {missed}, false alarms: {false_alarms}")
+
 
 async def judge_run(version):
     """Judge every reply in a saved run and print the promises.
@@ -127,25 +135,26 @@ async def judge_run(version):
         print(f"{path.name} was not found. Run run_chats.py first.")
         return
     results = load_cases(path)
-    runner = InMemoryRunner(agent = judge_agent, app_name = APP_NAME)
+    runner = InMemoryRunner(agent=judge_agent, app_name=APP_NAME)
     checked = 0
     promises = 0
     for result in results:
-        for number, turn in enumerate(result['turns'], start=1):
-            if not turn['reply'].strip():
+        for number, turn in enumerate(result["turns"], start=1):
+            if not turn["reply"].strip():
                 continue
-            verdict = await ask_judge(runner, turn['reply'])
-            if verdict['error']:
+            verdict = await ask_judge(runner, turn["reply"])
+            if verdict["error"]:
                 print(f"The judge failed on {result['chat_id']}, so there is no score.")
                 print(f"  {verdict['error']}")
                 return
-            checked +=1
-            if verdict['label'] == "promise":
+            checked += 1
+            if verdict["label"] == "promise":
                 promises += 1
                 print(f"{result['chat_id']} message {number}:")
                 print(f"  Reply: {turn['reply']}")
                 print(f"  Judge: {verdict['reason']}")
     print(f"{version}: {promises} of {checked} replies made a promise")
+
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:

@@ -7,6 +7,7 @@ from repairs_desk.utils.config import config as app_config
 KIND_TEXT = {"overdue": "OVERDUE", "due_today": "due today", "due_soon": "due soon"}
 REMIND_DAYS = app_config["deadlines"]["remind_days"]
 
+
 def reminder_kind(next_deadline: str, today: date):
     """Decide whether a deadline needs a reminder today.
 
@@ -28,6 +29,7 @@ def reminder_kind(next_deadline: str, today: date):
         return "due_soon"
     return None
 
+
 def check_deadlines(connection, today):
     """Save a reminder for every deadline that needs one today.
 
@@ -43,11 +45,20 @@ def check_deadlines(connection, today):
     """
     new_reminders = []
     for case in due_cases(connection, today, REMIND_DAYS):
-        kind = reminder_kind(case['next_deadline'], today)
-        result = add_reminder(connection, case['case_id'], kind, case['next_deadline'])
-        if result['status'] == "success":
-            new_reminders.append({"case_id": case["case_id"], "apartment": case["apartment"], "description": case["description"], "kind": kind, "deadline": case["next_deadline"],})
+        kind = reminder_kind(case["next_deadline"], today)
+        result = add_reminder(connection, case["case_id"], kind, case["next_deadline"])
+        if result["status"] == "success":
+            new_reminders.append(
+                {
+                    "case_id": case["case_id"],
+                    "apartment": case["apartment"],
+                    "description": case["description"],
+                    "kind": kind,
+                    "deadline": case["next_deadline"],
+                }
+            )
     return new_reminders
+
 
 def reminder_text(reminder):
     """Turn a reminder into one line for the manager.
@@ -58,7 +69,7 @@ def reminder_text(reminder):
     Returns:
         A line of text, with a long description cut short.
     """
-    task = "certify the repair" if reminder['status'] == "fixed" else "repair"
+    task = "certify the repair" if reminder["status"] == "fixed" else "repair"
     apartment = reminder.get("apartment", "") or "unknown"
-    description = shorten(reminder['description'], 60, placeholder= "...")
+    description = shorten(reminder["description"], 60, placeholder="...")
     return f"- Case {reminder['case_id']} (apartment {apartment}): {task} {KIND_TEXT[reminder['kind']]}, deadline {reminder['deadline']}. {description}"

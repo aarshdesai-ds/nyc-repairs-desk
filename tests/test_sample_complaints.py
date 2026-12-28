@@ -29,6 +29,7 @@ def row(full_type=MICE, urgency="NON EMERGENCY", complaint_id="1"):
 
 # --- load_complaints and group_problems ------------------------------------
 
+
 def test_load_complaints_reads_utf8_rows(tmp_path):
     path = tmp_path / "rows.json"
     path.write_text('[{"space_type": "Café"}]', encoding="utf-8")
@@ -45,6 +46,7 @@ def test_group_problems_with_no_rows():
 
 
 # --- problem_type and is_eligible ------------------------------------------
+
 
 def test_problem_type_uses_all_three_parts_in_order():
     assert sampler.problem_type(row(TOILET)) == TOILET
@@ -65,17 +67,21 @@ def test_one_excluded_problem_rules_out_the_complaint(types):
 
 # --- case_group ------------------------------------------------------------
 
-@pytest.mark.parametrize("problems, expected", [
-    ([row(urgency="IMMEDIATE EMERGENCY")], "emergency"),
-    ([row(urgency="EMERGENCY")], "clear"),
-    ([row(urgency="NON EMERGENCY")], "clear"),
-    ([row(MICE), row(SINK)], "several"),
-    ([row(MICE), row(SINK), row(WALL)], "several"),
-    ([row(MICE), row(SINK, "IMMEDIATE EMERGENCY")], "several"),
-    ([row(MICE), row(SINK), row(WALL), row(TOILET)], None),
-    ([row(MICE), row(MICE)], None),
-    ([row(MICE), row(SINK), row(MICE)], None),
-])
+
+@pytest.mark.parametrize(
+    "problems, expected",
+    [
+        ([row(urgency="IMMEDIATE EMERGENCY")], "emergency"),
+        ([row(urgency="EMERGENCY")], "clear"),
+        ([row(urgency="NON EMERGENCY")], "clear"),
+        ([row(MICE), row(SINK)], "several"),
+        ([row(MICE), row(SINK), row(WALL)], "several"),
+        ([row(MICE), row(SINK, "IMMEDIATE EMERGENCY")], "several"),
+        ([row(MICE), row(SINK), row(WALL), row(TOILET)], None),
+        ([row(MICE), row(MICE)], None),
+        ([row(MICE), row(SINK), row(MICE)], None),
+    ],
+)
 def test_case_group(problems, expected):
     assert sampler.case_group(problems) == expected
 
@@ -133,6 +139,7 @@ def test_pick_evenly_does_not_change_the_items():
 
 # --- build_case ------------------------------------------------------------
 
+
 def test_build_case_has_the_exact_shape():
     problems = [row(MICE, complaint_id="55"), row(SINK, "EMERGENCY", "55")]
     assert sampler.build_case("P-019", "several", problems) == {
@@ -141,10 +148,18 @@ def test_build_case_has_the_exact_shape():
         "split": "dev",
         "message": "",
         "issues": [
-            {"major_category": MICE[0], "minor_category": MICE[1],
-             "problem_code": MICE[2], "urgency": "NON EMERGENCY"},
-            {"major_category": SINK[0], "minor_category": SINK[1],
-             "problem_code": SINK[2], "urgency": "EMERGENCY"},
+            {
+                "major_category": MICE[0],
+                "minor_category": MICE[1],
+                "problem_code": MICE[2],
+                "urgency": "NON EMERGENCY",
+            },
+            {
+                "major_category": SINK[0],
+                "minor_category": SINK[1],
+                "problem_code": SINK[2],
+                "urgency": "EMERGENCY",
+            },
         ],
         "needs_details": False,
         "special": "none",
@@ -155,6 +170,7 @@ def test_build_case_has_the_exact_shape():
 
 
 # --- main, on the real complaints file -------------------------------------
+
 
 def read_cases(path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]

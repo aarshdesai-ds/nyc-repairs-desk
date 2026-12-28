@@ -3,6 +3,7 @@ from repairs_desk.storage.database import change_status, get_case
 WAITING = {"awaiting_approval", "needs_review"}
 DECLINED = "declined by manager "
 
+
 def approve_case(connection, case_id, user_id):
     """Approve a case that is waiting for the manager.
 
@@ -23,9 +24,10 @@ def approve_case(connection, case_id, user_id):
     case = get_case(connection, case_id)
     if case is None:
         return {"status": "not_found"}
-    if case['status'] not in WAITING:
-        return {"status": "not_allowed", "current_status": case['status']}
+    if case["status"] not in WAITING:
+        return {"status": "not_allowed", "current_status": case["status"]}
     return change_status(connection, case_id, "approved", f"approved by manager {user_id}")
+
 
 def decline_case(connection, case_id, user_id, reason):
     """Close a waiting case without repairing it, and record why.
@@ -51,9 +53,10 @@ def decline_case(connection, case_id, user_id, reason):
     case = get_case(connection, case_id)
     if case is None:
         return {"status": "not_found"}
-    if case['status'] not in WAITING:
+    if case["status"] not in WAITING:
         return {"status": "not_allowed", "current_status": case["status"]}
     return change_status(connection, case_id, "closed", f"{DECLINED}{user_id}: {cleaned_reason}")
+
 
 def decline_reason(history):
     """Find why the manager declined a case.
@@ -66,7 +69,7 @@ def decline_reason(history):
     """
     if not history:
         return ""
-    last_reason = history[-1]['reason']
+    last_reason = history[-1]["reason"]
     if not last_reason.startswith(DECLINED):
         return ""
     return last_reason.split(": ", 1)[1]

@@ -42,26 +42,32 @@ Style
 """
 
 manager_tools = McpToolset(
-    connection_params = StdioConnectionParams(
-        server_params = StdioServerParameters(
-            command = sys.executable,
-            args = [
-                str(SERVER_FILE)
-            ],
+    connection_params=StdioConnectionParams(
+        server_params=StdioServerParameters(
+            command=sys.executable,
+            args=[str(SERVER_FILE)],
         ),
-        timeout = app_config["manager_tools"]["timeout_seconds"],
+        timeout=app_config["manager_tools"]["timeout_seconds"],
     ),
-    tool_filter = ["list_cases", "list_due_cases", "get_case_details", "schedule_repair", "mark_fixed", "close_case", "cancel_visit"]
+    tool_filter=[
+        "list_cases",
+        "list_due_cases",
+        "get_case_details",
+        "schedule_repair",
+        "mark_fixed",
+        "close_case",
+        "cancel_visit",
+    ],
 )
 
 manager_agent = LlmAgent(
-    name = "manager_agent",
-    model = app_config["llm"]["model"],
-    description = "Helps the manager keep track of repairs",
-    instruction = MANAGER_RULES,
-    tools = [manager_tools],
-    generate_content_config = types.GenerateContentConfig(
-        temperature = app_config["llm"]["temperature"],
-        max_output_tokens = app_config["llm"]["max_output_tokens"]
-    )
+    name="manager_agent",
+    model=app_config["llm"]["model"],
+    description="Helps the manager keep track of repairs",
+    instruction=MANAGER_RULES,
+    tools=[manager_tools],
+    generate_content_config=types.GenerateContentConfig(
+        temperature=app_config["llm"]["temperature"],
+        max_output_tokens=app_config["llm"]["max_output_tokens"],
+    ),
 )

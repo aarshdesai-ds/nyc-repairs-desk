@@ -23,9 +23,15 @@ def test_every_result_field_is_required(field):
         intake.IntakeResult(**{k: v for k, v in GOOD.items() if k != field})
 
 
-@pytest.mark.parametrize("bad", [
-    {"special": "fire"}, {"needs_details": None}, {"problems": "MICE"}, {"problems": None},
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"special": "fire"},
+        {"needs_details": None},
+        {"problems": "MICE"},
+        {"problems": None},
+    ],
+)
 def test_result_refuses_wrong_values(bad):
     with pytest.raises(ValidationError):
         intake.IntakeResult(**{**GOOD, **bad})

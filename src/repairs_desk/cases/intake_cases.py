@@ -3,18 +3,36 @@ from repairs_desk.storage.database import change_status, create_case, get_case
 # These name equipment, not danger, so they are ignored.
 SAFE_PHRASES = ("smoke detector", "smoke alarm", "carbon monoxide detector", "fire escape")
 DANGER_WORDS = (
-    "smoke", "smoking", "burning", "on fire", "flames", "sparks", "sparking",
-    "smell gas", "smells like gas", "gas smell", "smell of gas", "gas leak",
-    "rotten egg", "carbon monoxide", "going off",
+    "smoke",
+    "smoking",
+    "burning",
+    "on fire",
+    "flames",
+    "sparks",
+    "sparking",
+    "smell gas",
+    "smells like gas",
+    "gas smell",
+    "smell of gas",
+    "gas leak",
+    "rotten egg",
+    "carbon monoxide",
+    "going off",
 )
 DANGER_REASON = "the message mentions a possible danger, so a person must read it"
 
+
 def start_case(message, issue_number):
     """Fill in the fields every case from a tenant message starts with."""
-    case = {"source": "tenant", "source_id": message['source_id'],
-                "apartment": message['apartment'], "issue_number": issue_number,
-                "description": message['text']}
+    case = {
+        "source": "tenant",
+        "source_id": message["source_id"],
+        "apartment": message["apartment"],
+        "issue_number": issue_number,
+        "description": message["text"],
+    }
     return case
+
 
 def make_case(message, issue_number, problem, catalog):
     """Plan one case from a problem the Intake agent found.
@@ -36,15 +54,24 @@ def make_case(message, issue_number, problem, catalog):
     urgency = catalog.get(problem)
     case = start_case(message, issue_number)
     if urgency is None:
-        return {"case": case, "next_status": "needs_review", "reason": "the problem type is not on the city's list"}
+        return {
+            "case": case,
+            "next_status": "needs_review",
+            "reason": "the problem type is not on the city's list",
+        }
     parts = problem.split(" | ")
-    case['major_category'] = parts[0]
-    case['minor_category'] = parts[1]
-    case['problem_code'] = parts[2]
-    case['urgency'] = urgency
+    case["major_category"] = parts[0]
+    case["minor_category"] = parts[1]
+    case["problem_code"] = parts[2]
+    case["urgency"] = urgency
     if urgency == "IMMEDIATE EMERGENCY":
-        return {"case": case, "next_status": "approved", "reason": "immediate emergency, no approval needed"}
+        return {
+            "case": case,
+            "next_status": "approved",
+            "reason": "immediate emergency, no approval needed",
+        }
     return {"case": case, "next_status": "awaiting_approval", "reason": "waiting for the manager"}
+
 
 def plan_cases(message, result, catalog):
     """Plan every case that one tenant message needs.
@@ -62,29 +89,58 @@ def plan_cases(message, result, catalog):
     """
     plans = []
     seen = set()
-    for problem in result['problems']:
+    for problem in result["problems"]:
         if problem in seen:
             continue
         seen.add(problem)
-        plans.append(make_case(message = message, issue_number = len(plans) + 1, problem=problem, catalog=catalog))
-    if result['special'] == "danger_not_listed":
-        case = start_case(message = message, issue_number=len(plans) + 1)
-        case['urgency'] = "IMMEDIATE EMERGENCY"
-        plans.append({"case": case, "next_status": "needs_review", "reason": "possible gas leak, fire or carbon monoxide"})
-    if result['needs_details']:
+        plans.append(
+            make_case(
+                message=message, issue_number=len(plans) + 1, problem=problem, catalog=catalog
+            )
+        )
+    if result["special"] == "danger_not_listed":
         case = start_case(message=message, issue_number=len(plans) + 1)
-        plans.append({"case": case, "next_status": "needs_details", "reason": "the tenant needs to say what is wrong"})
-    if not plans and result['special'] != "not_a_repair":
-        case = start_case(message=message, issue_number= len(plans) + 1)
-        plans.append({"case": case, "next_status": "needs_review", "reason": "the agent found nothing to act on"})
-    if result["special"] != "danger_not_listed" and mentions_danger(message['text']):
+        case["urgency"] = "IMMEDIATE EMERGENCY"
+        plans.append(
+            {
+                "case": case,
+                "next_status": "needs_review",
+                "reason": "possible gas leak, fire or carbon monoxide",
+            }
+        )
+    if result["needs_details"]:
+        case = start_case(message=message, issue_number=len(plans) + 1)
+        plans.append(
+            {
+                "case": case,
+                "next_status": "needs_details",
+                "reason": "the tenant needs to say what is wrong",
+            }
+        )
+    if not plans and result["special"] != "not_a_repair":
+        case = start_case(message=message, issue_number=len(plans) + 1)
+        plans.append(
+            {
+                "case": case,
+                "next_status": "needs_review",
+                "reason": "the agent found nothing to act on",
+            }
+        )
+    if result["special"] != "danger_not_listed" and mentions_danger(message["text"]):
         if not plans:
-            plans.append({"case": start_case(message, 1), "next_status": "needs_review", "reason": DANGER_REASON})
+            plans.append(
+                {
+                    "case": start_case(message, 1),
+                    "next_status": "needs_review",
+                    "reason": DANGER_REASON,
+                }
+            )
         for plan in plans:
-            if plan['next_status'] != "approved":
-                plan['next_status'] = "needs_review"
-                plan['reason'] = DANGER_REASON
+            if plan["next_status"] != "approved":
+                plan["next_status"] = "needs_review"
+                plan["reason"] = DANGER_REASON
     return plans
+
 
 def save_cases(connection, plans):
     """Save planned cases and move each one to its first status.
@@ -101,14 +157,15 @@ def save_cases(connection, plans):
     """
     saved = []
     for plan in plans:
-        result = create_case(connection, plan['case'])
-        case_id = result['case_id']
+        result = create_case(connection, plan["case"])
+        case_id = result["case_id"]
         case = get_case(connection, case_id)
-        if case['status'] == "new":
-            change_status(connection, case_id, plan['next_status'], plan['reason'])
+        if case["status"] == "new":
+            change_status(connection, case_id, plan["next_status"], plan["reason"])
         case = get_case(connection, case_id)
         saved.append(case)
     return saved
+
 
 def mentions_danger(text):
     """Check whether a message contains a word that suggests danger.

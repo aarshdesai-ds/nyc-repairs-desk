@@ -46,7 +46,13 @@ def make_agent(database_file):
         connection_params=StdioConnectionParams(
             server_params=StdioServerParameters(
                 command=sys.executable,
-                args=[str(SERVER_FILE), "--database", str(database_file), "--today", building.TODAY],
+                args=[
+                    str(SERVER_FILE),
+                    "--database",
+                    str(database_file),
+                    "--today",
+                    building.TODAY,
+                ],
             ),
             timeout=30,
         ),

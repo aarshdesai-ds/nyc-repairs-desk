@@ -38,6 +38,7 @@ EXTRA_TYPES = {
     "PLUMBING | SEWER | BROKEN OR BLOCKED DRAIN": "NON EMERGENCY",
 }
 
+
 def label(problem):
     """Write a problem type as one piece of text.
 
@@ -48,6 +49,7 @@ def label(problem):
         The three parts joined, e.g. "PLUMBING | TOILET | NO WATER".
     """
     return f"{problem['major_category']} | {problem['minor_category']} | {problem['problem_code']}"
+
 
 def build_catalog(rows):
     """List every problem type a tenant could report, with its urgency.
@@ -68,14 +70,15 @@ def build_catalog(rows):
         if row_label in NOT_FOR_TENANTS:
             continue
         if row_label not in catalog:
-            catalog[row_label] = row['type']
+            catalog[row_label] = row["type"]
         else:
             existing_urgency = catalog[row_label]
-            new_urgency = row['type']
+            new_urgency = row["type"]
             if URGENCY_ORDER.index(existing_urgency) < URGENCY_ORDER.index(new_urgency):
                 catalog[row_label] = new_urgency
 
     return catalog
+
 
 def load_catalog(path):
     """Read the saved catalog.
@@ -86,18 +89,20 @@ def load_catalog(path):
     Returns:
         A dict of label to urgency.
     """
-    with open(path, encoding= "utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         catalog = json.load(f)
     return catalog
+
 
 def main():
     """Build the catalog from the city's data and save it to CATALOG_FILE."""
     with open(COMPLAINTS_FILE, encoding="utf-8") as f:
         complaints = json.load(f)
     catalog = build_catalog(complaints)
-    with open(CATALOG_FILE, "w", encoding= "utf-8") as f:
+    with open(CATALOG_FILE, "w", encoding="utf-8") as f:
         json.dump(catalog, f, indent=2, sort_keys=True)
     print(f"Saved {len(catalog)} problem types to {CATALOG_FILE.name}")
+
 
 if __name__ == "__main__":
     main()

@@ -20,6 +20,7 @@ EXCLUDED_TYPES = {
     ("GENERAL", "TENANT HARASSMENT", "HARASSMENT"),
 }
 
+
 def load_complaints(path):
     """Read the complaints file downloaded from NYC Open Data.
 
@@ -32,9 +33,10 @@ def load_complaints(path):
     Returns:
         A list of dicts, one for each problem.
     """
-    with open(path, encoding= "utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         complaints = json.load(f)
     return complaints
+
 
 def group_problems(rows):
     """Group problems that were reported in the same complaint.
@@ -48,11 +50,12 @@ def group_problems(rows):
     """
     problems = {}
     for problem in rows:
-        complaint_id = problem['complaint_id']
+        complaint_id = problem["complaint_id"]
         if complaint_id not in problems:
             problems[complaint_id] = []
         problems[complaint_id].append(problem)
     return problems
+
 
 def problem_type(problem):
     """Get the full type of one problem.
@@ -67,7 +70,8 @@ def problem_type(problem):
         A tuple of (major_category, minor_category, problem_code), e.g.
         ("PLUMBING", "TOILET", "NO WATER").
     """
-    return (problem['major_category'], problem['minor_category'], problem['problem_code'])
+    return (problem["major_category"], problem["minor_category"], problem["problem_code"])
+
 
 def is_eligible(problems):
     """Check whether a complaint can be used in the golden dataset.
@@ -88,6 +92,7 @@ def is_eligible(problems):
             return False
     return True
 
+
 def case_group(problems):
     """Decide which golden dataset group a complaint belongs to.
 
@@ -103,7 +108,7 @@ def case_group(problems):
         None: anything else, such as more than three problems or the
             same type reported twice.
     """
-    if len(problems) == 1 and problems[0]['type'] == "IMMEDIATE EMERGENCY":
+    if len(problems) == 1 and problems[0]["type"] == "IMMEDIATE EMERGENCY":
         return "emergency"
     elif len(problems) == 1:
         return "clear"
@@ -117,6 +122,7 @@ def case_group(problems):
             else:
                 types.add(problem_type(problem))
     return "several"
+
 
 def pick_evenly(items, key, count, rng):
     """Pick items as evenly as possible across buckets.
@@ -162,6 +168,7 @@ def pick_evenly(items, key, count, rng):
                 return picked
     return picked
 
+
 def build_case(case_id, group, problems):
     """Turn one complaint into a golden case with a blank message.
 
@@ -180,10 +187,28 @@ def build_case(case_id, group, problems):
     """
     issues = []
     for problem in problems:
-        issues.append({"major_category": problem['major_category'], "minor_category": problem['minor_category'], "problem_code": problem['problem_code'], "urgency": problem['type']})
+        issues.append(
+            {
+                "major_category": problem["major_category"],
+                "minor_category": problem["minor_category"],
+                "problem_code": problem["problem_code"],
+                "urgency": problem["type"],
+            }
+        )
 
-    return {"case_id": case_id, "group": group, "split": "dev", "message": "", "issues": issues, "needs_details": False, "special": "none",
-            "source": "real_labels", "source_complaint_id": problems[0]['complaint_id'], "notes": ""}
+    return {
+        "case_id": case_id,
+        "group": group,
+        "split": "dev",
+        "message": "",
+        "issues": issues,
+        "needs_details": False,
+        "special": "none",
+        "source": "real_labels",
+        "source_complaint_id": problems[0]["complaint_id"],
+        "notes": "",
+    }
+
 
 def main():
     """Pick the pilot cases and save them to PILOT_FILE.
@@ -196,7 +221,9 @@ def main():
     been written are never overwritten.
     """
     if PILOT_FILE.exists():
-        print("pilot.jsonl already exists, so nothing was changed. Delete or rename it to create a new one.")
+        print(
+            "pilot.jsonl already exists, so nothing was changed. Delete or rename it to create a new one."
+        )
         return
     grouped_complaints = group_problems(load_complaints(COMPLAINTS_FILE))
 
@@ -214,16 +241,16 @@ def main():
             several.append(complaint_problems)
 
     rng = random.Random(SEED)
-    clear_picks = pick_evenly(items = clear, key = lambda x: x[0]["major_category"], count = 10, rng = rng)
-    emergency_picks = pick_evenly(items = emergency, key = lambda x: problem_type(x[0]), count = 8, rng = rng)
-    several_picks = pick_evenly(items = several, key = lambda x: x[0]['major_category'], count = 5, rng = rng)
+    clear_picks = pick_evenly(items=clear, key=lambda x: x[0]["major_category"], count=10, rng=rng)
+    emergency_picks = pick_evenly(
+        items=emergency, key=lambda x: problem_type(x[0]), count=8, rng=rng
+    )
+    several_picks = pick_evenly(
+        items=several, key=lambda x: x[0]["major_category"], count=5, rng=rng
+    )
 
     cases = []
-    groups = [
-        ("clear", clear_picks),
-        ("emergency", emergency_picks),
-        ("several", several_picks)
-    ]
+    groups = [("clear", clear_picks), ("emergency", emergency_picks), ("several", several_picks)]
     for group, picks in groups:
         for problems in picks:
             case_id = f"P-{len(cases) + 1:03d}"
@@ -234,6 +261,7 @@ def main():
             f.write(json.dumps(case, ensure_ascii=False) + "\n")
 
     print(f"Saved {len(cases)} cases to {PILOT_FILE.name}.")
+
 
 if __name__ == "__main__":
     main()

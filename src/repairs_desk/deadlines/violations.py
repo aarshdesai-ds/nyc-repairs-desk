@@ -43,6 +43,7 @@ DEADLINE_DAYS = {
 }
 ACT_NOW = {"heat_hot_water", "fire_guard"}
 
+
 def load_violations(path):
     """Read the violations file downloaded from NYC Open Data.
 
@@ -52,23 +53,24 @@ def load_violations(path):
     Returns:
         A list of dicts, one for each violation.
     """
-    with open(path, encoding= "utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         violations = json.load(f)
     return violations
 
+
 def categorize(violation_class, order_number):
     """Decide which deadline rule applies to a violation.
-    
-        Args:
-            violation_class: The city's class: "A", "B", "C" or "I".
-            order_number: The city's code for the broken rule, as text.
-                Only used for class C.
-    
-        Returns:
-            The category name, e.g. "hazardous" or "pests". A class C order
-            number that isn't listed gives "other_immediate", and a class
-            that isn't recognised gives "unknown".
-        """
+
+    Args:
+        violation_class: The city's class: "A", "B", "C" or "I".
+        order_number: The city's code for the broken rule, as text.
+            Only used for class C.
+
+    Returns:
+        The category name, e.g. "hazardous" or "pests". A class C order
+        number that isn't listed gives "other_immediate", and a class
+        that isn't recognised gives "unknown".
+    """
     if violation_class == "A":
         return "non_hazardous"
     elif violation_class == "B":
@@ -79,6 +81,7 @@ def categorize(violation_class, order_number):
         return ORDER_CATEGORIES.get(order_number, "other_immediate")
     else:
         return "unknown"
+
 
 def deadlines(category, issued_on):
     """Work out when a violation must be fixed and certified.
@@ -102,9 +105,10 @@ def deadlines(category, issued_on):
         return {"status": "manual_review"}
     else:
         days_to_fix, extra_days = DEADLINE_DAYS.get(category)
-        correct_by = issued_on + timedelta(days = days_to_fix)
-        certify_by = correct_by + timedelta(days = extra_days)
+        correct_by = issued_on + timedelta(days=days_to_fix)
+        certify_by = correct_by + timedelta(days=extra_days)
         return {"status": "success", "correct_by": correct_by, "certify_by": certify_by}
+
 
 def to_date(text):
     """Turn one of the city's timestamps into a date.
@@ -116,6 +120,7 @@ def to_date(text):
         The date part, as a date.
     """
     return date.fromisoformat(text[:10])
+
 
 def compare_with_city(violations):
     """Compare our deadlines with the ones the city set.
@@ -133,21 +138,27 @@ def compare_with_city(violations):
     matched, mismatched, skipped = 0, 0, 0
     mismatched_ids = []
     for violation in violations:
-        violation_class = violation['class']
-        order_number = violation['ordernumber']
+        violation_class = violation["class"]
+        order_number = violation["ordernumber"]
         category = categorize(violation_class, order_number)
-        result = deadlines(category = category, issued_on= to_date(violation['novissueddate']))
-        if result['status'] != "success":
+        result = deadlines(category=category, issued_on=to_date(violation["novissueddate"]))
+        if result["status"] != "success":
             skipped += 1
             continue
-        original_correct_by_date = to_date(violation['originalcorrectbydate'])
-        original_certify_by_date = to_date(violation['originalcertifybydate'])
+        original_correct_by_date = to_date(violation["originalcorrectbydate"])
+        original_certify_by_date = to_date(violation["originalcertifybydate"])
 
-        if (result['correct_by'] == original_correct_by_date) and (result['certify_by'] == original_certify_by_date):
+        if (result["correct_by"] == original_correct_by_date) and (
+            result["certify_by"] == original_certify_by_date
+        ):
             matched += 1
         else:
             mismatched += 1
-            mismatched_ids.append(violation['violationid'])
+            mismatched_ids.append(violation["violationid"])
 
-    return {"matched": matched, "mismatched": mismatched, "skipped": skipped, "mismatched_ids": mismatched_ids}
-
+    return {
+        "matched": matched,
+        "mismatched": mismatched,
+        "skipped": skipped,
+        "mismatched_ids": mismatched_ids,
+    }

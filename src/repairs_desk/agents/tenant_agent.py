@@ -47,13 +47,13 @@ Style
 """
 
 tenant_agent = LlmAgent(
-    name = "tenant_agent",
-    model = app_config["llm"]["model"],
-    description = "Helps a tenant with their repairs",
-    instruction = TENANT_RULES,
-    tools = [get_my_cases, report_problem, add_details],
-    generate_content_config = types.GenerateContentConfig(
-        temperature = app_config["llm"]["temperature"],
-        max_output_tokens = app_config["llm"]["max_output_tokens"]
-    )
+    name="tenant_agent",
+    model=app_config["llm"]["model"],
+    description="Helps a tenant with their repairs",
+    instruction=TENANT_RULES,
+    tools=[get_my_cases, report_problem, add_details],
+    generate_content_config=types.GenerateContentConfig(
+        temperature=app_config["llm"]["temperature"],
+        max_output_tokens=app_config["llm"]["max_output_tokens"],
+    ),
 )

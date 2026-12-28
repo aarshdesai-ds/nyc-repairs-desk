@@ -20,7 +20,7 @@ FILES = {
 # inside its own to trick a manager into clicking a button.
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
-                               "img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-cache",
@@ -31,8 +31,10 @@ page_router = APIRouter(include_in_schema=False)
 
 def _serve(name, media_type):
     """Make a function that sends one file."""
+
     def send():
         return FileResponse(WEB_DIR / name, media_type=media_type, headers=HEADERS)
+
     return send
 
 

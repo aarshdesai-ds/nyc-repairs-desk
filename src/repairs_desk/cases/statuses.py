@@ -9,6 +9,7 @@ ALLOWED_MOVES = {
     "closed": set(),
 }
 
+
 def can_move(current, new):
     """Check whether a case may go from one status to another.
 

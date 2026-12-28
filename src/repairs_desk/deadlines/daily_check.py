@@ -12,6 +12,7 @@ NEW_YORK = ZoneInfo("America/New_York")
 logger = logging.getLogger(__name__)
 CHECK_SECONDS = app_config["deadlines"]["check_seconds"]
 
+
 async def check_every_hour():
     """Run the deadline check now, and again every hour.
 
@@ -23,6 +24,7 @@ async def check_every_hour():
         except Exception:
             logger.exception("The deadline check failed")
         await asyncio.sleep(CHECK_SECONDS)
+
 
 def main():
     """Run today's deadline check on the real database.
@@ -36,8 +38,15 @@ def main():
         reminders = check_deadlines(connection, today)
     logger.info("Deadline check for %s: %d new reminders", today, len(reminders))
     for reminder in reminders:
-        logger.warning("Case %s (apartment %s) is %s, deadline %s", reminder["case_id"], reminder["apartment"], reminder["kind"], reminder["deadline"])
+        logger.warning(
+            "Case %s (apartment %s) is %s, deadline %s",
+            reminder["case_id"],
+            reminder["apartment"],
+            reminder["kind"],
+            reminder["deadline"],
+        )
     return reminders
+
 
 if __name__ == "__main__":
     log_file = PROJECT_DIR / "logs" / "daily_check.log"

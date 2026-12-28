@@ -18,6 +18,7 @@ from repairs_desk.storage.database import DATABASE_FILE, cases_for_message, conn
 APP_NAME = "repairs_desk"
 logger = logging.getLogger(__name__)
 
+
 async def handle_message(runner, message):
     """Run one tenant message through the workflow.
 
@@ -32,26 +33,48 @@ async def handle_message(runner, message):
         A list of the cases for this message, as dicts. Empty if it
         wasn't about a repair.
     """
-    session = await runner.session_service.create_session(app_name = APP_NAME, user_id = message['apartment'], state = {"message": message})
-    content = types.Content(role = "user", parts=[types.Part(text= message['text'])])
+    session = await runner.session_service.create_session(
+        app_name=APP_NAME, user_id=message["apartment"], state={"message": message}
+    )
+    content = types.Content(role="user", parts=[types.Part(text=message["text"])])
     try:
-        async for event in runner.run_async(user_id = message['apartment'], session_id = session.id, new_message = content):
+        async for event in runner.run_async(
+            user_id=message["apartment"], session_id=session.id, new_message=content
+        ):
             pass
     except Exception:
         logger.exception("The workflow failed for message %s", message["source_id"])
-        case = start_case(message = message, issue_number = 1)
-        plans = [{"case": case, "next_status": "needs_review", "reason": "the agent could not read this message"}]
+        case = start_case(message=message, issue_number=1)
+        plans = [
+            {
+                "case": case,
+                "next_status": "needs_review",
+                "reason": "the agent could not read this message",
+            }
+        ]
         with closing(connect(DATABASE_FILE)) as connection:
             create_tables(connection=connection)
             save_cases(connection=connection, plans=plans)
 
     with closing(connect(DATABASE_FILE)) as connection:
         create_tables(connection=connection)
-        return cases_for_message(connection = connection, source="tenant",source_id=message['source_id'])
+        return cases_for_message(
+            connection=connection, source="tenant", source_id=message["source_id"]
+        )
+
 
 if __name__ == "__main__":
-    runner = InMemoryRunner(agent = repairs_workflow, app_name = APP_NAME)
-    cases = asyncio.run(handle_message(runner, {"source_id": "test-1", "apartment": "3B", "text": "There are mice in my kitchen and the bathroom tap water is scalding hot"}))
+    runner = InMemoryRunner(agent=repairs_workflow, app_name=APP_NAME)
+    cases = asyncio.run(
+        handle_message(
+            runner,
+            {
+                "source_id": "test-1",
+                "apartment": "3B",
+                "text": "There are mice in my kitchen and the bathroom tap water is scalding hot",
+            },
+        )
+    )
     for case in cases:
         print(f"{case['case_id']} {case['problem_code']} {case['status']}")
     print(build_reply(cases))

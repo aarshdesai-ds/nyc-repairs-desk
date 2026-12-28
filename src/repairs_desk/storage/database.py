@@ -83,6 +83,7 @@ OPTIONAL_FIELDS = {
     "certify_by": None,
 }
 
+
 def connect(path):
     """Open the repairs database, creating the file if needed.
 
@@ -99,6 +100,7 @@ def connect(path):
     conn.execute("PRAGMA foreign_keys = ON;")
     return conn
 
+
 def create_tables(connection):
     """Create any tables that don't exist yet.
 
@@ -107,9 +109,11 @@ def create_tables(connection):
     """
     connection.executescript(SCHEMA)
 
+
 def utc_now():
     """Return the current UTC time as text, e.g. "2026-12-24T19:53:22+00:00"."""
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
 
 def create_case(connection, case):
     """Save a new case and its first history entry together.
@@ -131,14 +135,14 @@ def create_case(connection, case):
     created_at, updated_at = now_utc, now_utc
 
     row = {**OPTIONAL_FIELDS, **case}
-    row['created_at'] = created_at
-    row['updated_at'] = updated_at
+    row["created_at"] = created_at
+    row["updated_at"] = updated_at
     correct_by = case.get("correct_by", None)
     certify_by = case.get("certify_by", None)
     if correct_by is not None:
-        row['correct_by'] = correct_by.isoformat()
+        row["correct_by"] = correct_by.isoformat()
     if certify_by is not None:
-        row['certify_by'] = certify_by.isoformat()
+        row["certify_by"] = certify_by.isoformat()
 
     with connection:
         cursor = connection.execute(
@@ -180,6 +184,7 @@ def create_case(connection, case):
         )
         return {"status": "success", "case_id": case_id}
 
+
 def get_case(connection, case_id):
     """Read one case.
 
@@ -193,11 +198,12 @@ def get_case(connection, case_id):
     """
     row = connection.execute(
         "SELECT * FROM cases WHERE case_id = ?",
-        (case_id, ),
+        (case_id,),
     ).fetchone()
     if row is None:
         return None
     return dict(row)
+
 
 def change_status(connection, case_id, new_status, reason):
     """Move a case to a new status and record why.
@@ -222,10 +228,14 @@ def change_status(connection, case_id, new_status, reason):
     relevant_case = get_case(connection, case_id)
     if relevant_case is None:
         return {"status": "not_found"}
-    old_status = relevant_case['status']
+    old_status = relevant_case["status"]
     if not can_move(old_status, new_status):
         return {"status": "not_allowed", "current_status": old_status}
-    if old_status == "new" and new_status == "approved" and relevant_case['urgency']!= "IMMEDIATE EMERGENCY":
+    if (
+        old_status == "new"
+        and new_status == "approved"
+        and relevant_case["urgency"] != "IMMEDIATE EMERGENCY"
+    ):
         return {"status": "approval_required"}
 
     now_utc = utc_now()
@@ -251,6 +261,7 @@ def change_status(connection, case_id, new_status, reason):
         )
         return {"status": "success", "old_status": old_status, "new_status": new_status}
 
+
 def get_history(connection, case_id):
     """Read everything that has happened to a case.
 
@@ -273,6 +284,7 @@ def get_history(connection, case_id):
 
     return results
 
+
 def due_cases(connection, today, days_ahead):
     """List the open cases whose next deadline is close or missed.
 
@@ -290,7 +302,7 @@ def due_cases(connection, today, days_ahead):
         "next_deadline".
     """
     cases = []
-    cutoff = (today + timedelta(days = days_ahead)).isoformat()
+    cutoff = (today + timedelta(days=days_ahead)).isoformat()
     rows = connection.execute(
         """
         SELECT *,
@@ -309,6 +321,7 @@ def due_cases(connection, today, days_ahead):
         cases.append(dict(row))
 
     return cases
+
 
 def cases_for_message(connection, source, source_id):
     """List the cases that came from one message or city notice.
@@ -334,6 +347,7 @@ def cases_for_message(connection, source, source_id):
     for row in rows:
         cases.append(dict(row))
     return cases
+
 
 def cases_for_tenant(connection, user_id):
     """List a tenant's own cases, newest first.
@@ -366,6 +380,7 @@ def cases_for_tenant(connection, user_id):
         cases.append(dict(row))
     return cases
 
+
 def add_note(connection, case_id, user_id, text):
     """Add a note to a case, without changing the case itself.
 
@@ -385,7 +400,7 @@ def add_note(connection, case_id, user_id, text):
     case = get_case(connection, case_id)
     if case is None:
         return {"status": "not_found"}
-    if case['status'] == "closed":
+    if case["status"] == "closed":
         return {"status": "closed"}
     with connection:
         cursor = connection.execute(
@@ -396,6 +411,7 @@ def add_note(connection, case_id, user_id, text):
             (case_id, user_id, text, utc_now()),
         )
         return {"status": "success", "note_id": cursor.lastrowid}
+
 
 def get_notes(connection, case_id):
     """Read the notes on a case, oldest first.
@@ -426,6 +442,7 @@ def get_notes(connection, case_id):
         notes.append(dict(row))
     return notes
 
+
 def add_reminder(connection, case_id, kind, deadline):
     """Save a deadline reminder, unless the same one already exists.
 
@@ -449,8 +466,9 @@ def add_reminder(connection, case_id, kind, deadline):
             (case_id, kind, deadline, utc_now()),
         )
         if cursor.rowcount == 0:
-            return {'status': "already_exists"}
-        return {'status': "success", "reminder_id": cursor.lastrowid}
+            return {"status": "already_exists"}
+        return {"status": "success", "reminder_id": cursor.lastrowid}
+
 
 def get_reminders(connection):
     """List the deadline reminders that still matter.
@@ -492,7 +510,8 @@ def get_reminders(connection):
         reminders.append(dict(row))
     return reminders
 
-def find_cases(connection, status = None):
+
+def find_cases(connection, status=None):
     """List cases, emergencies first, then the oldest.
 
     Args:

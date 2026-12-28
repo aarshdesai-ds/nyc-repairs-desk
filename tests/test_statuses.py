@@ -5,15 +5,24 @@ import pytest
 from repairs_desk.cases.statuses import ALLOWED_MOVES, can_move
 
 EXPECTED_MOVES = {
-    ("new", "needs_details"), ("new", "needs_review"), ("new", "awaiting_approval"),
-    ("new", "approved"), ("new", "closed"),
-    ("needs_details", "new"), ("needs_details", "closed"),
-    ("needs_review", "awaiting_approval"), ("needs_review", "approved"),
+    ("new", "needs_details"),
+    ("new", "needs_review"),
+    ("new", "awaiting_approval"),
+    ("new", "approved"),
+    ("new", "closed"),
+    ("needs_details", "new"),
+    ("needs_details", "closed"),
+    ("needs_review", "awaiting_approval"),
+    ("needs_review", "approved"),
     ("needs_review", "closed"),
-    ("awaiting_approval", "approved"), ("awaiting_approval", "closed"),
-    ("approved", "scheduled"), ("approved", "closed"),
-    ("scheduled", "fixed"), ("scheduled", "approved"),
-    ("fixed", "closed"), ("fixed", "approved"),
+    ("awaiting_approval", "approved"),
+    ("awaiting_approval", "closed"),
+    ("approved", "scheduled"),
+    ("approved", "closed"),
+    ("scheduled", "fixed"),
+    ("scheduled", "approved"),
+    ("fixed", "closed"),
+    ("fixed", "approved"),
 }
 
 
