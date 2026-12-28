@@ -2,12 +2,26 @@ import logging
 from contextlib import closing
 from datetime import datetime
 from zoneinfo import ZoneInfo
+import asyncio
 
 from database import DATABASE_FILE, PROJECT_DIR, connect, create_tables
 from deadline_checks import check_deadlines
 
 NEW_YORK = ZoneInfo("America/New_York")
 logger = logging.getLogger(__name__)
+CHECK_SECONDS = 60 * 60
+
+async def check_every_hour():
+    """Run the deadline check now, and again every hour.
+
+    A failed check is logged, and the next one still runs.
+    """
+    while True:
+        try:
+            await asyncio.to_thread(main)
+        except Exception:
+            logger.exception("The deadline check failed")
+        await asyncio.sleep(CHECK_SECONDS)
 
 def main():
     """Run today's deadline check on the real database.

@@ -1,7 +1,8 @@
 import logging
 import time
-from contextlib import closing
-
+import asyncio
+from contextlib import asynccontextmanager, closing
+from daily_check import check_every_hour
 from fastapi import Depends, FastAPI, HTTPException
 from google.adk.runners import InMemoryRunner
 from pydantic import BaseModel, Field
@@ -19,7 +20,14 @@ from web_page import page_router
 logger = logging.getLogger(__name__)
 runner = InMemoryRunner(agent = tenant_agent, app_name = APP_NAME)
 
-app = FastAPI(title="Repairs desk")
+@asynccontextmanager
+async def lifespan(app):
+    """Run the deadline check for as long as the app is running."""
+    task = asyncio.create_task(check_every_hour())
+    yield
+    task.cancel()
+
+app = FastAPI(title="Repairs desk", lifespan=lifespan)
 app.include_router(router)
 app.include_router(page_router)
 

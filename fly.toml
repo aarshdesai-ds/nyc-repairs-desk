@@ -1,0 +1,30 @@
+app = "CHANGE-ME"
+primary_region = "iad"
+
+[env]
+  REPAIRS_DATABASE = "/data/repairs.db"
+
+# The only folder that survives a restart or a new version.
+[mounts]
+  source = "data"
+  destination = "/data"
+  initial_size = "1gb"
+  snapshot_retention = 14
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Always on: sleeping would forget the open chats and skip the deadline check.
+  auto_stop_machines = "off"
+  auto_start_machines = false
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "30s"
+
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "512mb"
