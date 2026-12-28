@@ -2,6 +2,7 @@
 
 import re
 from contextlib import closing
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
@@ -75,3 +76,25 @@ def test_cases_are_listed_with_emergencies_first(connection, manager, monkeypatc
 def test_an_unknown_status_is_refused(manager):
     response = manager.get("/cases", params={"status": "nonsense"})
     assert (response.status_code, response.json()) == (400, {"detail": "There is no such status."})
+
+
+def test_one_case_comes_with_its_history_and_notes(connection, manager, monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr(database, "utc_now", lambda: "2027-01-16T03:08:33+00:00")
+        case_id = add_case(connection, "1", "awaiting_approval", correct_by=date(2027, 1, 20))
+        other = add_case(connection, "2")
+        database.add_note(connection, case_id, 2, "still broken")
+        database.add_note(connection, other, 2, "not this one")
+    body = manager.get(f"/cases/{case_id}").json()
+    evening = "2027-01-15 22:08"
+    assert (body["case"]["description"], body["case"]["created_at"], body["case"]["updated_at"]) == (
+        "case 1", evening, evening)
+    assert body["case"]["correct_by"] == "2027-01-20", "a deadline has no time, so it must not move"
+    assert [(h["new_status"], h["changed_at"]) for h in body["history"]] == [("new", evening), ("awaiting_approval", evening)]
+    assert [(n["text"], n["written_by"], n["created_at"]) for n in body["notes"]] == [("still broken", "tenant", evening)]
+
+
+def test_a_case_that_does_not_exist(manager):
+    response = manager.get("/cases/999")
+    assert (response.status_code, response.json()) == (404, {"detail": "There is no such case."})
+    assert manager.get("/cases/hello").status_code == 422
