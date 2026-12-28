@@ -2,9 +2,10 @@ from pathlib import Path
 import sqlite3
 from statuses import can_move
 from datetime import datetime, timezone, timedelta
+import os
 
 PROJECT_DIR = Path(__file__).resolve().parent
-DATABASE_FILE = PROJECT_DIR / "data" / "repairs.db"
+DATABASE_FILE = Path(os.environ.get("REPAIRS_DATABASE", PROJECT_DIR / "data" / "repairs.db"))
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cases (

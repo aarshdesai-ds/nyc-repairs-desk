@@ -7,6 +7,7 @@ read. Protect an endpoint by giving it this input:
     user: dict = Depends(require_tenant)
 """
 
+import os
 import time
 from contextlib import closing
 from threading import Lock
@@ -31,6 +32,18 @@ class LoginForm(BaseModel):
     """What the login page sends."""
     email: str = Field(max_length=254)
     password: str = Field(max_length=MAX_PASSWORD_LENGTH)
+
+
+def client_address(request):
+    """Find the address of the person who sent a request.
+
+    On Fly.io every request arrives through Fly's own server, which puts
+    the real address in a header. Anywhere else that header could be made
+    up by the sender, so it is ignored.
+    """
+    if os.environ.get("FLY_APP_NAME"):
+        return request.headers.get("fly-client-ip", "")
+    return request.client.host if request.client else ""
 
 
 def allow_attempt(key):
@@ -102,8 +115,7 @@ def require_tenant(user: dict = Depends(current_user)) -> dict:
 @router.post("/login")
 def login(form: LoginForm, request: Request, response: Response) -> dict:
     """Log in, and remember it in a cookie."""
-    address = request.client.host if request.client else ""
-    key = (address, clean_email(form.email))
+    key = (client_address(request), clean_email(form.email))
     if not allow_attempt(key):
         raise HTTPException(status_code=429, detail="Too many attempts. Please try again in 15 minutes.")
     with closing(connect(DATABASE_FILE)) as connection:

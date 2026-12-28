@@ -1,5 +1,6 @@
 """Tests for api.py, on a temporary database."""
 
+import asyncio
 import re
 from contextlib import closing
 from datetime import date
@@ -176,3 +177,21 @@ def test_reminders_are_listed_until_the_work_is_done(connection, manager, monkey
         "kind": "due_soon", "deadline": "2027-01-20", "created_at": "2027-01-18 22:08"}]}
     manager.post(f"/cases/{case_id}/decline", json={"reason": "x"})
     assert manager.get("/reminders").json()["count"] == 0
+
+
+def test_the_deadline_check_runs_for_as_long_as_the_app(monkeypatch):
+    seen = []
+
+    async def check():
+        seen.append("started")
+        try:
+            await asyncio.sleep(60)
+        except asyncio.CancelledError:
+            seen.append("stopped")
+            raise
+
+    monkeypatch.setattr(api, "check_every_hour", check)
+    with TestClient(api.app) as client:
+        assert client.get("/").status_code == 200
+        assert seen == ["started"]
+    assert seen == ["started", "stopped"]

@@ -115,3 +115,18 @@ def test_each_attempt_expires_on_its_own(monkeypatch):
     now[0] = login_api.WINDOW_SECONDS + 1
     assert [login_api.allow_attempt("a") for _ in range(2)] == [True, False], "only the first attempt has expired"
     assert set(login_api._attempts) == {"a"}, "forgotten people do not fill the memory"
+
+
+@pytest.mark.parametrize("on_fly, codes", [(True, [429, 401]), (False, [429, 429])])
+def test_the_real_address_is_used_only_on_fly(client, monkeypatch, on_fly, codes):
+    monkeypatch.delenv("FLY_APP_NAME", raising=False)
+    if on_fly:
+        monkeypatch.setenv("FLY_APP_NAME", "repairs-desk")
+
+    def guess(address):
+        form = {"email": "boss@example.com", "password": "wrong password"}
+        return client.post("/login", json=form, headers={"Fly-Client-IP": address}).status_code
+
+    for _ in range(login_api.MAX_ATTEMPTS):
+        guess("203.0.113.1")
+    assert [guess("203.0.113.1"), guess("203.0.113.2")] == codes

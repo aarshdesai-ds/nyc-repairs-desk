@@ -1,5 +1,6 @@
 """Tests for daily_check.py, on a temporary database."""
 
+import asyncio
 import logging
 from contextlib import closing
 from datetime import date, datetime, timezone
@@ -43,3 +44,24 @@ def test_a_failed_check_is_not_hidden(path, monkeypatch):
     monkeypatch.setattr(daily_check, "check_deadlines", broken)
     with pytest.raises(RuntimeError):
         daily_check.main()
+
+
+def test_the_app_checks_at_once_and_every_hour_even_after_a_failure(monkeypatch, caplog):
+    done = []
+
+    def check():
+        done.append("check")
+        if len(done) == 1:
+            raise RuntimeError("database locked")
+
+    async def sleep(seconds):
+        done.append(seconds)
+        if done.count(3600) == 3:
+            raise asyncio.CancelledError  # what happens when the app stops
+
+    monkeypatch.setattr(daily_check, "main", check)
+    monkeypatch.setattr(daily_check.asyncio, "sleep", sleep)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(daily_check.check_every_hour())
+    assert done == ["check", 3600] * 3
+    assert [record.getMessage() for record in caplog.records] == ["The deadline check failed"]

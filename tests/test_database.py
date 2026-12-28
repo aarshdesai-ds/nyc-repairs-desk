@@ -4,7 +4,10 @@ Every test gets its own temporary database, so data/repairs.db is never
 touched. The clock is faked, so times are predictable.
 """
 
+import os
 import sqlite3
+import subprocess
+import sys
 from datetime import date, datetime, timezone
 
 import pytest
@@ -318,3 +321,16 @@ def test_find_cases_puts_emergencies_first_and_filters_by_status():
     assert names("closed") == ["tap"]
     assert names("fixed") == []
     conn.close()
+
+
+@pytest.mark.parametrize("setting", [None, "elsewhere.db"])
+def test_the_server_can_choose_where_the_database_is(tmp_path, setting):
+    """Run in its own process, because the setting is read when the app starts."""
+    env = {key: value for key, value in os.environ.items() if key != "REPAIRS_DATABASE"}
+    expected = database.PROJECT_DIR / "data" / "repairs.db"
+    if setting:
+        expected = tmp_path / setting
+        env["REPAIRS_DATABASE"] = str(expected)
+    code = "import database, auth, daily_check; print(database.DATABASE_FILE, auth.DATABASE_FILE, daily_check.DATABASE_FILE, sep='\\n')"
+    result = subprocess.run([sys.executable, "-B", "-c", code], cwd=database.PROJECT_DIR, env=env, capture_output=True, text=True)
+    assert result.stdout.splitlines() == [str(expected)] * 3, result.stderr
