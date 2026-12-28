@@ -5,7 +5,7 @@ import httpx
 from repairs_desk.auth.auth import clean_apartment
 from repairs_desk.cases.intake_cases import save_cases
 from repairs_desk.deadlines.violations import ACT_NOW, categorize, to_date
-from repairs_desk.storage.database import cases_for_message
+from repairs_desk.storage.database import cases_for_message, change_status
 
 logger = logging.getLogger(__name__)
 
@@ -106,12 +106,13 @@ def import_notices(connection, violations):
     return save_cases(connection, plans)
 
 
-def fetch_violations(building_id, since):
+def fetch_violations(building_id, since, status="Open"):
     """Fetch one building's open violations from the city's public data.
 
     Args:
         building_id: The city's number for the building, e.g. "11708".
         since: Leave out violations issued before this date.
+        status: "Open" or "Close", the city's own words.
 
     Returns:
         A list of rows, oldest first. Empty if there are none.
@@ -124,7 +125,7 @@ def fetch_violations(building_id, since):
         raise ValueError(f"The building ID must be a number, not {building_id!r}")
     params = {
         "$where": (
-            f"buildingid = '{building_id}' AND violationstatus = 'Open' "
+            f"buildingid = '{building_id}' AND violationstatus = '{status}' "
             f"AND novissueddate >= '{since.isoformat()}'"
         ),
         "$order": "novissueddate, violationid",
@@ -135,13 +136,27 @@ def fetch_violations(building_id, since):
     return response.json()
 
 
-if __name__ == "__main__":
-    notice = {
-        "violationid": "2",
-        "class": "B",
-        "ordernumber": "501",
-        "novdescription": "Broken plaster",
-        "originalcorrectbydate": "2027-01-28T00:00:00.000",
-        "newcorrectbydate": "2027-02-10T00:00:00.000",
-    }
-    print(plan_notice(notice))
+def close_notices(connection, violations):
+    """Close our case for every violation the city has closed.
+
+    Safe to repeat. A case with a repair visit booked stays open until
+    the visit is over.
+
+    Args:
+        connection: An open connection from connect, with its tables.
+        violations: Closed rows from the city's data.
+
+    Returns:
+        A list of the IDs of the cases that were closed.
+    """
+    closed_ids = []
+    for violation in violations:
+        cases = cases_for_message(connection, "city", violation.get("violationid"))
+        if not cases:
+            continue
+        result = change_status(
+            connection, cases[0]["case_id"], "closed", "the city closed this violation"
+        )
+        if result["status"] == "success":
+            closed_ids.append(cases[0]["case_id"])
+    return closed_ids

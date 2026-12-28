@@ -4,6 +4,7 @@ import asyncio
 import logging
 from contextlib import closing
 from datetime import date, datetime, timezone
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -12,7 +13,7 @@ from repairs_desk.deadlines import daily_check
 from repairs_desk.storage import database
 
 
-def no_internet(building_id, since):
+def no_internet(*args):
     raise AssertionError("a test tried to reach the city's website")
 
 
@@ -101,17 +102,19 @@ PAINT = {
 
 @pytest.fixture
 def city(path, monkeypatch):
-    """A building with one notice, due today. Returns what the city was asked."""
-    asked = []
+    """A building with one open notice, due today. A test can change what the city says."""
 
-    def fetch(building_id, since):
-        asked.append((building_id, since))
-        return [PAINT]
+    # These are the city's own words, so asking for "Closed" is an error.
+    pretend = SimpleNamespace(asked=[], rows={"Open": [PAINT], "Close": []})
+
+    def fetch(building_id, since, status="Open"):
+        pretend.asked.append((building_id, since, status))
+        return pretend.rows[status]
 
     monkeypatch.setattr(daily_check, "BUILDING_ID", "11708")
     monkeypatch.setattr(daily_check, "NOTICES_SINCE", date(2026, 1, 1))
     monkeypatch.setattr(daily_check, "fetch_violations", fetch)
-    return asked
+    return pretend
 
 
 def saved_cases(path):
@@ -123,8 +126,11 @@ def test_a_new_notice_gets_its_reminder_in_the_same_run(path, city, caplog):
     caplog.set_level(logging.INFO)
     [reminder] = daily_check.main()
     assert (reminder["apartment"], reminder["kind"]) == ("2C", "due_today")
-    assert city == [("11708", date(2026, 1, 1))]
-    assert "City notices: 1 new cases" in caplog.text
+    assert city.asked == [
+        ("11708", date(2026, 1, 1), "Open"),
+        ("11708", date(2026, 1, 1), "Close"),
+    ]
+    assert "City notices: 1 new cases, 0 closed" in caplog.text
 
 
 def test_the_next_run_adds_nothing(path, city, caplog):
@@ -133,21 +139,21 @@ def test_the_next_run_adds_nothing(path, city, caplog):
     caplog.clear()
     assert daily_check.main() == []
     assert len(saved_cases(path)) == 1
-    assert "City notices: 0 new cases" in caplog.text
+    assert "City notices: 0 new cases, 0 closed" in caplog.text
 
 
 @pytest.mark.parametrize("building_id", ["", None])
 def test_no_building_means_the_city_is_not_asked(building_id, path, city, monkeypatch):
     monkeypatch.setattr(daily_check, "BUILDING_ID", building_id)
     assert daily_check.main() == []
-    assert city == []
+    assert city.asked == []
 
 
 @pytest.mark.parametrize(
     "error", [httpx.ConnectError("offline"), httpx.ReadTimeout("slow"), ValueError("bad ID")]
 )
 def test_the_deadline_check_still_runs_when_the_city_fails(error, path, city, monkeypatch, caplog):
-    def broken(building_id, since):
+    def broken(*args):
         raise error
 
     with closing(database.connect(path)) as connection:
@@ -180,3 +186,31 @@ def test_update_notices_returns_the_new_cases(path, city):
         database.create_tables(connection)
         [case] = daily_check.update_notices(connection)
     assert (case["source_id"], case["status"]) == ("19500001", "awaiting_approval")
+
+
+def test_a_violation_the_city_closed_stops_its_reminders(path, city, caplog):
+    with closing(database.connect(path)) as connection:
+        database.create_tables(connection)
+        daily_check.import_notices(connection, [PAINT])
+    city.rows = {"Open": [], "Close": [PAINT]}
+    caplog.set_level(logging.INFO)
+    assert daily_check.main() == [], "it closes before the reminders are made"
+    assert [case["status"] for case in saved_cases(path)] == ["closed"]
+    assert "City notices: 0 new cases, 1 closed" in caplog.text
+
+
+def test_a_violation_that_closes_between_the_two_requests_ends_up_closed(path, city):
+    city.rows = {"Open": [PAINT], "Close": [PAINT]}
+    assert daily_check.main() == []
+    assert [case["status"] for case in saved_cases(path)] == ["closed"]
+
+
+def test_nothing_changes_if_only_half_the_answer_arrives(path, city, monkeypatch):
+    def fetch(building_id, since, status="Open"):
+        if status == "Close":
+            raise httpx.ReadTimeout("slow")
+        return [PAINT]
+
+    monkeypatch.setattr(daily_check, "fetch_violations", fetch)
+    assert daily_check.main() == []
+    assert saved_cases(path) == []

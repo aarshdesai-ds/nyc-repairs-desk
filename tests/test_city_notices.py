@@ -10,6 +10,7 @@ from repairs_desk.cases.intake_cases import save_cases
 from repairs_desk.deadlines.city_notices import (
     VIOLATIONS_URL,
     city_date,
+    close_notices,
     fetch_violations,
     import_notices,
     plan_notice,
@@ -20,6 +21,7 @@ from repairs_desk.storage.database import (
     create_case,
     create_tables,
     find_cases,
+    get_history,
 )
 
 
@@ -274,3 +276,57 @@ def test_no_connection_is_an_error_not_an_empty_list(city):
     city.error = httpx.ConnectError("offline")
     with pytest.raises(httpx.HTTPError):
         fetch_violations("11708", date(2026, 1, 1))
+
+
+def test_closed_violations_can_be_asked_for_too(city):
+    fetch_violations("11708", date(2026, 1, 5), "Close")
+    assert city.requests[0].url.params["$where"] == (
+        "buildingid = '11708' AND violationstatus = 'Close' AND novissueddate >= '2026-01-05'"
+    )
+
+
+# ---------- close_notices ----------
+
+
+def add_city_case(connection, *statuses):
+    """Import one notice, then move its case along."""
+    [case] = import_notices(connection, [notice()])
+    for status in statuses:
+        assert change_status(connection, case["case_id"], status, "test")["status"] == "success"
+    return case["case_id"]
+
+
+@pytest.mark.parametrize("statuses", [[], ["approved"], ["approved", "scheduled", "fixed"]])
+def test_our_case_closes_when_the_city_closes_the_violation(statuses, connection):
+    case_id = add_city_case(connection, *statuses)
+    assert close_notices(connection, [notice()]) == [case_id]
+    last = get_history(connection, case_id)[-1]
+    assert (last["new_status"], last["reason"]) == ("closed", "the city closed this violation")
+
+
+def test_closing_twice_changes_nothing(connection):
+    case_id = add_city_case(connection)
+    close_notices(connection, [notice()])
+    before = get_history(connection, case_id)
+    assert close_notices(connection, [notice()]) == []
+    assert get_history(connection, case_id) == before
+
+
+def test_a_booked_visit_keeps_the_case_open_until_it_is_over(connection):
+    case_id = add_city_case(connection, "approved", "scheduled")
+    assert close_notices(connection, [notice()]) == []
+    assert find_cases(connection)[0]["status"] == "scheduled"
+    change_status(connection, case_id, "fixed", "test")
+    assert close_notices(connection, [notice()]) == [case_id]
+
+
+def test_only_the_violations_the_city_closed_are_closed(connection):
+    import_notices(connection, [notice(violationid="1"), notice(violationid="2")])
+    create_case(connection, {"source": "tenant", "source_id": "2", "description": "mice"})
+    rows = [notice(violationid="never seen"), notice(violationid=None), notice(violationid="2")]
+    assert len(close_notices(connection, rows)) == 1
+    assert [(c["source"], c["source_id"], c["status"]) for c in find_cases(connection)] == [
+        ("city", "1", "awaiting_approval"),
+        ("city", "2", "closed"),
+        ("tenant", "2", "new"),
+    ]

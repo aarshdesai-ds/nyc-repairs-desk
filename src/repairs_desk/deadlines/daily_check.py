@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from repairs_desk.deadlines.city_notices import fetch_violations, import_notices
+from repairs_desk.deadlines.city_notices import close_notices, fetch_violations, import_notices
 from repairs_desk.deadlines.deadline_checks import check_deadlines
 from repairs_desk.storage.database import DATABASE_FILE, PROJECT_DIR, connect, create_tables
 from repairs_desk.utils.config import config as app_config
@@ -32,7 +32,7 @@ async def check_every_hour():
 
 
 def update_notices(connection):
-    """Save a case for every new city violation at our building.
+    """Bring our cases up to date with the city's violations.
 
     If the city can't be reached, this is logged and the next run tries
     again.
@@ -47,11 +47,13 @@ def update_notices(connection):
         return []
     try:
         rows = fetch_violations(BUILDING_ID, NOTICES_SINCE)
+        closed_rows = fetch_violations(BUILDING_ID, NOTICES_SINCE, "Close")
     except (httpx.HTTPError, ValueError):
         logger.exception("Could not get the city's violations")
         return []
     new_cases = import_notices(connection, rows)
-    logger.info("City notices: %d new cases", len(new_cases))
+    closed_ids = close_notices(connection, closed_rows)
+    logger.info("City notices: %d new cases, %d closed", len(new_cases), len(closed_ids))
     return new_cases
 
 
