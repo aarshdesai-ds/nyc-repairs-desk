@@ -4,6 +4,7 @@ import secrets
 import sys
 import tempfile
 from contextlib import closing
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
@@ -15,6 +16,7 @@ from google.genai import types
 import repairs_service
 import repairs_workflow
 import tenant_tools
+from approvals import decline_case
 from auth import create_user
 from database import change_status, connect, create_case, create_tables
 from tenant_agent import tenant_agent
@@ -70,6 +72,13 @@ VAGUE_CASE = {
     "description": "Something in the bathroom is broken, can someone come?",
 }
 
+PAINT_CASE = {
+    "source": "tenant",
+    "description": "Can I get my bedroom painted a different color?",
+    "urgency": "NON EMERGENCY",
+}
+MANAGER_ID = 1000
+
 def add_test_tenant(database_file, chat):
     """Create a new tenant for one chat, in their own apartment.
 
@@ -92,6 +101,17 @@ def add_test_tenant(database_file, chat):
             case = {**VAGUE_CASE, "source_id": f"vague-{chat_id}", "apartment": chat_id}
             case_id = create_case(connection, case)["case_id"]
             change_status(connection, case_id, "needs_details", "the problem is not clear yet")
+        if chat.get("declined_reason"):
+            case = {**PAINT_CASE, "source_id": f"paint-{chat_id}", "apartment": chat_id}
+            case_id = create_case(connection, case)["case_id"]
+            change_status(connection, case_id, "awaiting_approval", "waiting for the manager")
+            result = decline_case(connection, case_id, MANAGER_ID, chat["declined_reason"])
+            if result["status"] != "success":
+                raise ValueError(f"the case for {chat_id} could not be declined: {result}")
+            two_weeks_ago = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat(timespec="seconds")
+            with connection:
+                connection.execute("UPDATE users SET created_at = ? WHERE user_id = ?", (two_weeks_ago, user["user_id"]))
+                connection.execute("UPDATE cases SET created_at = ? WHERE case_id = ?", (two_weeks_ago, case_id))
     return str(user["user_id"])
 
 async def run_chat(runner, database_file, chat):

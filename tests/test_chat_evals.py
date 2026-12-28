@@ -6,6 +6,8 @@ never loaded.
 
 import asyncio
 import json
+from datetime import datetime
+from types import SimpleNamespace
 
 import dotenv
 import pytest
@@ -114,7 +116,8 @@ def test_the_real_chats_are_well_formed():
     chats = score_chats.load_cases(score_chats.CHATS_FILE)
     assert len({chat["chat_id"] for chat in chats}) == len(chats)
     for turn in (turn for chat in chats for turn in chat["turns"]):
-        assert set(turn) == set(expected())
+        assert set(turn) - {"must_say"} == set(expected())
+        assert all(word == word.lower() for group in turn.get("must_say", []) for word in group)
         assert set(turn["must_call"] + turn["must_not_call"]) <= {"get_my_cases", "report_problem", "add_details"}
         assert not set(turn["must_call"]) & set(turn["must_not_call"])
         for group in turn["must_keep"]:
@@ -185,6 +188,25 @@ def test_a_vague_case_is_waiting_for_details(tmp_path):
     connection.close()
     assert user_id == "1"
     assert [tuple(row) for row in rows] == [("T-1", "needs_details", run_chats.VAGUE_CASE["description"])]
+
+
+def test_a_declined_case_is_two_weeks_old_and_the_tenant_can_see_why(tmp_path, monkeypatch):
+    chat = {"chat_id": "T-1", "has_mice_case": False, "declined_reason": "It is cosmetic."}
+    user_id = run_chats.add_test_tenant(tmp_path / "x.db", chat)
+    monkeypatch.setattr(run_chats.tenant_tools, "DATABASE_FILE", tmp_path / "x.db")
+    [case] = run_chats.tenant_tools.get_my_cases(SimpleNamespace(user_id=user_id))["cases"]
+    assert (case["status"], case["declined_because"]) == ("closed", "It is cosmetic.")
+    assert 13 <= (datetime.now() - datetime.fromisoformat(case["reported_at"])).days <= 14
+
+
+@pytest.mark.parametrize("reply, said", [
+    ("The manager DECLINED it because it is cosmetic.", True), ("The manager declined it.", False),
+    ("It is cosmetic.", False)])
+def test_the_reply_must_say_what_the_chat_asks_for(reply, said):
+    rules = {**expected(), "must_say": [["declin", "turned down"], ["cosmetic"]]}
+    checks = score_chats.score_turn(rules, {"calls": [], "reply": reply, "error": None})
+    assert checks.pop("said") is said
+    assert all(checks.values())
 
 
 def test_an_error_is_recorded_and_the_run_carries_on(chat_run):
