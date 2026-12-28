@@ -111,6 +111,17 @@ def save_cases(connection, plans):
     return saved
 
 def mentions_danger(text):
+    """Check whether a message contains a word that suggests danger.
+
+    This is a safety net for when the Intake agent misses something. It
+    is cautious, so it is sometimes wrong about harmless messages.
+
+    Args:
+        text: The tenant's message, exactly as written.
+
+    Returns:
+        True if it mentions a danger word, else False.
+    """
     cleaned = " ".join(text.lower().split())
     for phrase in SAFE_PHRASES:
         cleaned = cleaned.replace(phrase, "")
