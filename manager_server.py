@@ -8,10 +8,8 @@ from contextlib import closing
 import argparse
 from mcp.server.mcpserver import MCPServer
 from datetime import datetime, date
-from zoneinfo import ZoneInfo
 
-NEW_YORK = ZoneInfo("America/New_York")
-
+from times import NEW_YORK, local_time
 from database import DATABASE_FILE, connect, create_tables, find_cases, due_cases, get_case, get_history, get_notes, change_status
 from statuses import ALLOWED_MOVES
 
@@ -26,10 +24,6 @@ def _today():
     """Return today's date in New York, or the pretend date used by the evals."""
     return TODAY or datetime.now(NEW_YORK).date()
 
-def _local_time(text):
-    """Turn a saved UTC time into New York time, e.g. "2026-12-25 22:08"."""
-    return datetime.fromisoformat(text).astimezone(NEW_YORK).strftime("%Y-%m-%d %H:%M")
-
 def _summary(case):
     """Return the parts of a case the manager needs in a list."""
     return {
@@ -41,7 +35,7 @@ def _summary(case):
         "status": case["status"],
         "description": case["description"],
         "correct_by": case["correct_by"],
-        "reported_at": _local_time(case["created_at"]),
+        "reported_at": local_time(case["created_at"]),
     }
 
 @mcp.tool()
@@ -120,9 +114,9 @@ def get_case_details(case_id: int) -> dict:
         history = get_history(connection, case_id)
         notes = get_notes(connection, case_id)
     for change in history:
-        change["changed_at"] = _local_time(change["changed_at"])
+        change["changed_at"] = local_time(change["changed_at"])
     for note in notes:
-        note["created_at"] = _local_time(note["created_at"])
+        note["created_at"] = local_time(note["created_at"])
     return {"status": "success", "case": {**_summary(case), "certify_by": case["certify_by"]}, "history": history, "notes": notes}
 
 @mcp.tool()

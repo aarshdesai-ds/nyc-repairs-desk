@@ -13,6 +13,7 @@ from google.adk.models import BaseLlm, LlmResponse
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
+import approvals
 import auth
 import database
 
@@ -135,8 +136,23 @@ def test_get_my_cases_gives_the_agent_only_what_it_needs(connection):
     case_id = add_case(connection, "Mice!")
     [response] = call_tools(user, ("get_my_cases", {}))
     [case] = response["cases"]
-    assert set(case) == {"case_id", "problem", "message", "status", "reported_at"}
+    assert set(case) == {"case_id", "problem", "message", "status", "reported_at", "declined_because"}
     assert (case["case_id"], case["problem"], case["message"], case["status"]) == (case_id, None, "Mice!", "new")
+
+
+def test_a_tenant_sees_why_a_case_was_declined_and_nothing_internal(connection, monkeypatch):
+    user = add_tenant(connection)
+    monkeypatch.setattr(database, "utc_now", lambda: "2099-01-16T03:08:33+00:00")
+    declined, finished = add_case(connection, "mice"), add_case(connection, "tap")
+    for case_id in (declined, finished):
+        database.change_status(connection, case_id, "awaiting_approval", "secret note")
+    approvals.decline_case(connection, declined, 7, "same as case 1: mice")
+    database.change_status(connection, finished, "closed", "secret note")
+    [response] = call_tools(user, ("get_my_cases", {}))
+    assert [(c["case_id"], c["status"], c["declined_because"]) for c in response["cases"]] == [
+        (finished, "closed", ""), (declined, "closed", "same as case 1: mice")]
+    assert {c["reported_at"] for c in response["cases"]} == {"2099-01-15 22:08"}
+    assert "secret" not in str(response) and "manager 7" not in str(response)
 
 
 @pytest.mark.parametrize("tool, inputs", [

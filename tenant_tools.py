@@ -6,7 +6,9 @@ from google.adk.runners import InMemoryRunner
 from replies import build_reply
 from repairs_service import APP_NAME, handle_message
 from repairs_workflow import repairs_workflow
-from database import DATABASE_FILE, cases_for_tenant, connect, create_tables, change_status, add_note
+from database import DATABASE_FILE, cases_for_tenant, connect, create_tables, change_status, add_note, get_history
+from times import local_time
+from approvals import decline_reason
 
 def get_my_cases(tool_context: ToolContext) -> dict:
     """List the tenant's own repair cases, newest first.
@@ -15,22 +17,26 @@ def get_my_cases(tool_context: ToolContext) -> dict:
 
     Returns:
         A dict with a "status" of "success" and "cases", a list with each
-        case's "case_id", "problem", "message", "status" and
-        "reported_at". "problem" is empty if the type isn't known yet.
-        The list is empty if they have no cases.
+        case's "case_id", "problem", "message", "status", "reported_at"
+        and "declined_because". "problem" is empty if the type isn't
+        known yet. "declined_because" is the manager's explanation if
+        they declined the case, and empty if they didn't. The list is
+        empty if they have no cases.
     """
     user_id = int(tool_context.user_id)
     with closing(connect(DATABASE_FILE)) as connection:
         create_tables(connection)
         rows = cases_for_tenant(connection, user_id)
-    cases = []
-    for row in rows:
-        cases.append({"case_id": row['case_id'],
+        cases = []
+        for row in rows:
+            history = get_history(connection, row['case_id'])
+            cases.append({"case_id": row['case_id'],
                       "problem": row['problem_code'],
                       "message": row['description'],
                       "status": row['status'],
-                      "reported_at": row['created_at']
-        })
+                      "reported_at": local_time(row['created_at']),
+                      "declined_because": decline_reason(history)
+            })
     return {"status": "success", "cases": cases}
 
 async def report_problem(description: str, tool_context: ToolContext) -> dict:
