@@ -60,6 +60,15 @@ CREATE TABLE IF NOT EXISTS notes (
     text       TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS reminders (
+    reminder_id INTEGER PRIMARY KEY,
+    case_id     INTEGER NOT NULL REFERENCES cases (case_id),
+    kind        TEXT NOT NULL,
+    deadline    TEXT NOT NULL,
+    created_at  TEXT NOT NULL,
+    UNIQUE (case_id, kind, deadline)
+);
 """
 OPTIONAL_FIELDS = {
     "issue_number": 1,
@@ -414,6 +423,32 @@ def get_notes(connection, case_id):
     for row in rows:
         notes.append(dict(row))
     return notes
+
+def add_reminder(connection, case_id, kind, deadline):
+    """Save a deadline reminder, unless the same one already exists.
+
+    Args:
+        connection: An open connection from connect.
+        case_id: The ID of the case.
+        kind: "overdue", "due_today" or "due_soon".
+        deadline: The deadline it is about, as YYYY-MM-DD.
+
+    Returns:
+        A dict with a "status": "success", with the "reminder_id", or
+        "already_exists".
+    """
+    with connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO reminders (case_id, kind, deadline, created_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT (case_id, kind, deadline) DO NOTHING
+            """,
+            (case_id, kind, deadline, utc_now()),
+        )
+        if cursor.rowcount == 0:
+            return {'status': "already_exists"}
+        return {'status': "success", "reminder_id": cursor.lastrowid}
 
 def find_cases(connection, status = None):
     """List cases, emergencies first, then the oldest.
