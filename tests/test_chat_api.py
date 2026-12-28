@@ -13,6 +13,7 @@ import api
 import auth
 import database
 import login_api
+import message_limit
 import tenant_tools
 
 PASSWORD = "correct horse battery"
@@ -56,6 +57,7 @@ def log_in(tmp_path, monkeypatch):
     for module in (api, login_api, tenant_tools):
         monkeypatch.setattr(module, "DATABASE_FILE", path)
     monkeypatch.setattr(login_api, "_attempts", {})
+    monkeypatch.setattr(message_limit, "_sent", {})
     with closing(database.connect(path)) as connection:
         database.create_tables(connection)
         for name, apartment in (("ana", "3B"), ("bob", "1A")):
@@ -119,3 +121,12 @@ def test_a_failure_still_gives_the_safety_text_and_no_details(log_in, model, cap
     assert "The tenant chat failed" in caplog.text
     model.broken = False
     assert "ana's sink" in ana("still there?").json()["reply"], "the chat must keep working afterwards"
+
+
+def test_too_many_messages_are_refused_with_the_safety_text(log_in, monkeypatch):
+    monkeypatch.setattr(message_limit, "MAX_MESSAGES", 2)
+    ana = log_in("ana")
+    assert [ana(text).status_code for text in ("one", " ", "two")] == [200, 400, 200], "a blank message does not count"
+    refused = ana("three", chat_id="a new visit")
+    assert refused.status_code == 429 and "call 911 now" in refused.json()["detail"]
+    assert log_in("bob")("hi").status_code == 200, "other tenants are not affected"

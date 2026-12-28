@@ -1,4 +1,5 @@
 import logging
+import time
 from contextlib import closing
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -8,6 +9,7 @@ from pydantic import BaseModel, Field
 from approvals import approve_case, decline_case
 from database import DATABASE_FILE, connect, create_tables, find_cases, get_case, get_history, get_notes, get_reminders
 from login_api import require_manager, require_tenant, router
+from message_limit import allow_message
 from statuses import ALLOWED_MOVES
 from tenant_agent import tenant_agent
 from tenant_chat import APP_NAME, ERROR_TEXT, send_message
@@ -127,6 +129,8 @@ async def chat(form: ChatForm, user: dict = Depends(require_tenant)) -> dict:
     if not form.message.strip():
         raise HTTPException(status_code=400, detail="Please type a message.")
     user_id = str(user['user_id'])
+    if not allow_message(user_id, time.monotonic()):
+        raise HTTPException(status_code=429, detail="You've sent a lot of messages. Please try again later. If anyone is in danger, call 911 now.")
     try:
         session = await open_chat(user_id = user_id, apartment = user['apartment'], chat_id = form.chat_id)
         reply = await send_message(runner, user_id, session.id, form.message.strip())
