@@ -8,6 +8,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
+# Install the app itself in place (-e), so it finds data/ and web/ next to src/.
+RUN pip install --no-cache-dir --no-deps -e .
 
 # One worker only: chats, message limits and login attempts are kept in memory.
-CMD ["python", "-m", "uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]
+CMD ["python", "-m", "uvicorn", "repairs_desk.api.app:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]

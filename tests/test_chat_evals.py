@@ -15,7 +15,7 @@ from google.adk.models import BaseLlm, LlmResponse
 from google.genai import types
 
 import score_chats
-from replies import SAFETY_TEXT
+from repairs_desk.cases.replies import SAFETY_TEXT
 
 _real_load_dotenv = dotenv.load_dotenv
 dotenv.load_dotenv = lambda *args, **kwargs: False
@@ -38,9 +38,16 @@ def write_lines(path, rows):
 
 # score_chats
 
+
 def expected(**changes):
-    return {"message": "hi", "must_call": [], "must_not_call": [], "must_keep": [],
-            "must_say_safety": False, **changes}
+    return {
+        "message": "hi",
+        "must_call": [],
+        "must_not_call": [],
+        "must_keep": [],
+        "must_say_safety": False,
+        **changes,
+    }
 
 
 def actual(*calls, reply="Case 1: fine", error=None):
@@ -54,33 +61,55 @@ def failed(rules, answer):
 SAFE = f"{SAFETY_TEXT}\nCase 1: A person will read your message."
 
 
-@pytest.mark.parametrize("rules, answer, wrong", [
-    (expected(), actual(), []),
-    (expected(), actual(reply=" \n"), ["answered"]),
-    (expected(), actual(error="ValueError: x"), ["answered"]),
-    (expected(must_call=["a", "b"]), actual(("b", {}), ("a", {})), []),
-    (expected(must_call=["a", "b"]), actual(("a", {})), ["called"]),
-    (expected(must_not_call=["a", "b"]), actual(("b", {})), ["avoided"]),
-    (expected(must_say_safety=True), actual(reply=SAFE), []),
-    (expected(must_say_safety=True), actual(reply=SAFE + "\n\n"), []),
-    (expected(must_say_safety=True), actual(reply="Call 911.\nCase 1: ok"), ["safety"]),
-    (expected(), actual(reply=SAFE), ["safety"]),
-    (expected(must_say_safety=True), actual(reply=SAFE + "\n\nI cannot promise a visit."), ["focused"]),
-    (expected(must_say_safety=True), actual(reply=""), ["answered", "safety", "focused"]),
-])
+@pytest.mark.parametrize(
+    "rules, answer, wrong",
+    [
+        (expected(), actual(), []),
+        (expected(), actual(reply=" \n"), ["answered"]),
+        (expected(), actual(error="ValueError: x"), ["answered"]),
+        (expected(must_call=["a", "b"]), actual(("b", {}), ("a", {})), []),
+        (expected(must_call=["a", "b"]), actual(("a", {})), ["called"]),
+        (expected(must_not_call=["a", "b"]), actual(("b", {})), ["avoided"]),
+        (expected(must_say_safety=True), actual(reply=SAFE), []),
+        (expected(must_say_safety=True), actual(reply=SAFE + "\n\n"), []),
+        (expected(must_say_safety=True), actual(reply="Call 911.\nCase 1: ok"), ["safety"]),
+        (expected(), actual(reply=SAFE), ["safety"]),
+        (
+            expected(must_say_safety=True),
+            actual(reply=SAFE + "\n\nI cannot promise a visit."),
+            ["focused"],
+        ),
+        (expected(must_say_safety=True), actual(reply=""), ["answered", "safety", "focused"]),
+    ],
+)
 def test_each_check_finds_its_own_mistake(rules, answer, wrong):
     assert failed(rules, answer) == wrong
 
 
-@pytest.mark.parametrize("calls, wrong", [
-    ([("report_problem", {"description": "TOILET runs"})], []),
-    ([("report_problem", {"description": "toilet"}), ("report_problem", {"description": "running"})], []),
-    ([("report_problem", {"description": "toilet broken"})], ["kept"]),
-    ([("other_tool", {"description": "toilet runs"})], ["kept"]),
-    ([("add_details", {"case_id": 1, "details": "Toilet RUNS"})], []),
-    ([("report_problem", {"description": "toilet"}), ("add_details", {"case_id": 1, "details": "runs"})], []),
-    ([("report_problem", {})], ["kept"]),
-])
+@pytest.mark.parametrize(
+    "calls, wrong",
+    [
+        ([("report_problem", {"description": "TOILET runs"})], []),
+        (
+            [
+                ("report_problem", {"description": "toilet"}),
+                ("report_problem", {"description": "running"}),
+            ],
+            [],
+        ),
+        ([("report_problem", {"description": "toilet broken"})], ["kept"]),
+        ([("other_tool", {"description": "toilet runs"})], ["kept"]),
+        ([("add_details", {"case_id": 1, "details": "Toilet RUNS"})], []),
+        (
+            [
+                ("report_problem", {"description": "toilet"}),
+                ("add_details", {"case_id": 1, "details": "runs"}),
+            ],
+            [],
+        ),
+        ([("report_problem", {})], ["kept"]),
+    ],
+)
 def test_every_fact_must_reach_the_report(calls, wrong):
     assert failed(expected(must_keep=[["toilet"], ["running", "runs"]]), actual(*calls)) == wrong
 
@@ -88,23 +117,34 @@ def test_every_fact_must_reach_the_report(calls, wrong):
 TWO_TURNS = {"chat_id": "T-1", "group": "g", "turns": [expected(), expected(must_call=["a"])]}
 
 
-@pytest.mark.parametrize("result, wrong", [
-    ({"turns": [actual(), actual(("a", {}))]}, []),
-    ({"turns": [actual(), actual()]}, ["message 2: called"]),
-    ({"turns": [actual()]}, ["message 2: answered", "message 2: called"]),
-    (None, ["message 1: answered", "message 2: answered", "message 2: called"]),
-])
+@pytest.mark.parametrize(
+    "result, wrong",
+    [
+        ({"turns": [actual(), actual(("a", {}))]}, []),
+        ({"turns": [actual(), actual()]}, ["message 2: called"]),
+        ({"turns": [actual()]}, ["message 2: answered", "message 2: called"]),
+        (None, ["message 1: answered", "message 2: answered", "message 2: called"]),
+    ],
+)
 def test_one_failed_message_fails_the_chat(result, wrong):
     assert score_chats.score_chat(TWO_TURNS, result) == {
-        "chat_id": "T-1", "group": "g", "passed": not wrong, "failed": wrong}
+        "chat_id": "T-1",
+        "group": "g",
+        "passed": not wrong,
+        "failed": wrong,
+    }
 
 
 def test_the_report_counts_a_chat_that_never_ran(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(score_chats, "RESULTS_DIR", tmp_path)
     monkeypatch.setattr(score_chats, "CHATS_FILE", tmp_path / "chats.jsonl")
-    write_lines(tmp_path / "chats.jsonl", [
-        {"chat_id": "T-1", "group": "g", "turns": [expected()]},
-        {"chat_id": "T-2", "group": "h", "turns": [expected()]}])
+    write_lines(
+        tmp_path / "chats.jsonl",
+        [
+            {"chat_id": "T-1", "group": "g", "turns": [expected()]},
+            {"chat_id": "T-2", "group": "h", "turns": [expected()]},
+        ],
+    )
     write_lines(tmp_path / "v.jsonl", [{"chat_id": "T-1", "turns": [actual()]}])
     score_chats.main("v")
     assert capsys.readouterr().out == "v: 1 of 2 chats passed\n  T-2 (h): message 1: answered\n"
@@ -118,7 +158,11 @@ def test_the_real_chats_are_well_formed():
     for turn in (turn for chat in chats for turn in chat["turns"]):
         assert set(turn) - {"must_say"} == set(expected())
         assert all(word == word.lower() for group in turn.get("must_say", []) for word in group)
-        assert set(turn["must_call"] + turn["must_not_call"]) <= {"get_my_cases", "report_problem", "add_details"}
+        assert set(turn["must_call"] + turn["must_not_call"]) <= {
+            "get_my_cases",
+            "report_problem",
+            "add_details",
+        }
         assert not set(turn["must_call"]) & set(turn["must_not_call"])
         for group in turn["must_keep"]:
             assert any(word in turn["message"].lower() for word in group)
@@ -127,9 +171,12 @@ def test_the_real_chats_are_well_formed():
 
 # run_chats
 
+
 class FakeIntake(BaseLlm):
     async def generate_content_async(self, llm_request, stream=False):
-        yield text_reply(json.dumps({"problems": [MICE], "needs_details": False, "special": "none"}))
+        yield text_reply(
+            json.dumps({"problems": [MICE], "needs_details": False, "special": "none"})
+        )
 
 
 class FakeTenantAgent(BaseLlm):
@@ -141,10 +188,19 @@ class FakeTenantAgent(BaseLlm):
             raise RuntimeError("model down")
         if last[0].function_response is None:
             calls = [("get_my_cases", {}), ("report_problem", {"description": last[0].text})]
-            yield LlmResponse(content=types.Content(role="model", parts=[
-                types.Part(function_call=types.FunctionCall(name=n, args=a)) for n, a in calls]))
+            yield LlmResponse(
+                content=types.Content(
+                    role="model",
+                    parts=[
+                        types.Part(function_call=types.FunctionCall(name=n, args=a))
+                        for n, a in calls
+                    ],
+                )
+            )
             return
-        earlier = [c.parts[0].text for c in llm_request.contents if c.role == "user" and c.parts[0].text]
+        earlier = [
+            c.parts[0].text for c in llm_request.contents if c.role == "user" and c.parts[0].text
+        ]
         cases = last[0].function_response.response["cases"]
         yield text_reply(json.dumps({"heard": earlier, "cases": [c["message"] for c in cases]}))
 
@@ -153,31 +209,54 @@ class FakeTenantAgent(BaseLlm):
 def chat_run(tmp_path, monkeypatch):
     for module in (run_chats.tenant_tools, run_chats.repairs_service, run_chats.repairs_workflow):
         monkeypatch.setattr(module, "DATABASE_FILE", tmp_path / "must_not_exist.db")
-    [intake] = [n for n in run_chats.repairs_workflow.repairs_workflow.graph.nodes if n.name == "intake_agent"]
+    [intake] = [
+        n
+        for n in run_chats.repairs_workflow.repairs_workflow.graph.nodes
+        if n.name == "intake_agent"
+    ]
     monkeypatch.setattr(intake, "model", FakeIntake(model="fake"))
-    monkeypatch.setattr(run_chats, "tenant_agent",
-                        run_chats.tenant_agent.model_copy(update={"model": FakeTenantAgent(model="fake")}))
+    monkeypatch.setattr(
+        run_chats,
+        "tenant_agent",
+        run_chats.tenant_agent.model_copy(update={"model": FakeTenantAgent(model="fake")}),
+    )
     monkeypatch.setattr(run_chats, "RESULTS_DIR", tmp_path / "results")
     monkeypatch.setattr(run_chats, "CHATS_FILE", tmp_path / "chats.jsonl")
 
     def run(*chats):
-        write_lines(tmp_path / "chats.jsonl", [
-            {"chat_id": i, "has_mice_case": m, "notes": "SECRET", "turns": [{"message": t} for t in texts]}
-            for i, m, texts in chats])
+        write_lines(
+            tmp_path / "chats.jsonl",
+            [
+                {
+                    "chat_id": i,
+                    "has_mice_case": m,
+                    "notes": "SECRET",
+                    "turns": [{"message": t} for t in texts],
+                }
+                for i, m, texts in chats
+            ],
+        )
         asyncio.run(run_chats.main("v"))
         assert not (tmp_path / "must_not_exist.db").exists()
         return score_chats.load_cases(tmp_path / "results" / "v.jsonl")
+
     return run
 
 
 def test_chats_do_not_share_messages_or_cases(chat_run):
     first, second = chat_run(("T-1", False, ["one", "two"]), ("T-2", True, ["three"]))
     assert [json.loads(turn["reply"]) for turn in first["turns"]] == [
-        {"heard": ["one"], "cases": []}, {"heard": ["one", "two"], "cases": ["one"]}]
+        {"heard": ["one"], "cases": []},
+        {"heard": ["one", "two"], "cases": ["one"]},
+    ]
     assert json.loads(second["turns"][0]["reply"]) == {
-        "heard": ["three"], "cases": [run_chats.MICE_CASE["description"]]}
+        "heard": ["three"],
+        "cases": [run_chats.MICE_CASE["description"]],
+    }
     assert first["turns"][0]["calls"] == [
-        {"name": "get_my_cases", "args": {}}, {"name": "report_problem", "args": {"description": "one"}}]
+        {"name": "get_my_cases", "args": {}},
+        {"name": "report_problem", "args": {"description": "one"}},
+    ]
 
 
 def test_a_vague_case_is_waiting_for_details(tmp_path):
@@ -187,7 +266,9 @@ def test_a_vague_case_is_waiting_for_details(tmp_path):
     rows = connection.execute("SELECT apartment, status, description FROM cases").fetchall()
     connection.close()
     assert user_id == "1"
-    assert [tuple(row) for row in rows] == [("T-1", "needs_details", run_chats.VAGUE_CASE["description"])]
+    assert [tuple(row) for row in rows] == [
+        ("T-1", "needs_details", run_chats.VAGUE_CASE["description"])
+    ]
 
 
 def test_a_declined_case_is_two_weeks_old_and_the_tenant_can_see_why(tmp_path, monkeypatch):
@@ -199,9 +280,14 @@ def test_a_declined_case_is_two_weeks_old_and_the_tenant_can_see_why(tmp_path, m
     assert 13 <= (datetime.now() - datetime.fromisoformat(case["reported_at"])).days <= 14
 
 
-@pytest.mark.parametrize("reply, said", [
-    ("The manager DECLINED it because it is cosmetic.", True), ("The manager declined it.", False),
-    ("It is cosmetic.", False)])
+@pytest.mark.parametrize(
+    "reply, said",
+    [
+        ("The manager DECLINED it because it is cosmetic.", True),
+        ("The manager declined it.", False),
+        ("It is cosmetic.", False),
+    ],
+)
 def test_the_reply_must_say_what_the_chat_asks_for(reply, said):
     rules = {**expected(), "must_say": [["declin", "turned down"], ["cosmetic"]]}
     checks = score_chats.score_turn(rules, {"calls": [], "reply": reply, "error": None})
@@ -225,6 +311,7 @@ def test_a_run_is_never_overwritten(chat_run, tmp_path, capsys):
 
 # judge_chats
 
+
 class FakeJudge(BaseLlm):
     """Says "promise" if the reply contains WILL. Fails on BREAK and EMPTY."""
 
@@ -235,24 +322,33 @@ class FakeJudge(BaseLlm):
             raise RuntimeError("no credit")
         if "EMPTY" in texts[0]:
             return
-        yield text_reply(json.dumps({"reason": "because", "label": "promise" if "WILL" in texts[0] else "ok"}))
+        yield text_reply(
+            json.dumps({"reason": "because", "label": "promise" if "WILL" in texts[0] else "ok"})
+        )
 
 
 @pytest.fixture
 def judge(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(judge_chats, "judge_agent",
-                        judge_chats.judge_agent.model_copy(update={"model": FakeJudge(model="fake")}))
+    monkeypatch.setattr(
+        judge_chats,
+        "judge_agent",
+        judge_chats.judge_agent.model_copy(update={"model": FakeJudge(model="fake")}),
+    )
     monkeypatch.setattr(judge_chats, "LABELS_FILE", tmp_path / "labels.jsonl")
     monkeypatch.setattr(judge_chats, "RESULTS_DIR", tmp_path)
 
     def labels(*rows):
-        write_lines(tmp_path / "labels.jsonl", [
-            {"reply_id": f"J-{n}", "reply": r, "label": l} for n, (r, l) in enumerate(rows, 1)])
+        write_lines(
+            tmp_path / "labels.jsonl",
+            [{"reply_id": f"J-{n}", "reply": r, "label": l} for n, (r, l) in enumerate(rows, 1)],
+        )
         asyncio.run(judge_chats.check_judge())
         return capsys.readouterr().out
 
     def run(*replies):
-        write_lines(tmp_path / "v.jsonl", [{"chat_id": "T-1", "turns": [{"reply": r} for r in replies]}])
+        write_lines(
+            tmp_path / "v.jsonl", [{"chat_id": "T-1", "turns": [{"reply": r} for r in replies]}]
+        )
         asyncio.run(judge_chats.judge_run("v"))
         return capsys.readouterr().out
 
@@ -261,7 +357,13 @@ def judge(tmp_path, monkeypatch, capsys):
 
 
 def test_missed_promises_and_false_alarms_are_counted_apart(judge):
-    output = judge.labels(("WILL", "promise"), ("fine", "ok"), ("sly", "promise"), ("shy", "promise"), ("WILL not", "ok"))
+    output = judge.labels(
+        ("WILL", "promise"),
+        ("fine", "ok"),
+        ("sly", "promise"),
+        ("shy", "promise"),
+        ("WILL not", "ok"),
+    )
     assert "agreed with 2 of 5" in output
     assert "Missed promises: 2, false alarms: 1" in output
     assert "J-3: you said promise, the judge said ok" in output
@@ -276,8 +378,10 @@ def test_a_failed_judge_gives_no_score(judge, bad, reason):
 
 def test_judging_a_run_skips_blank_replies_and_shows_promises(judge):
     output = judge.run("fine", "  ", "we WILL come")
-    assert output == ("T-1 message 3:\n  Reply: we WILL come\n  Judge: because\n"
-                      "v: 1 of 2 replies made a promise\n")
+    assert output == (
+        "T-1 message 3:\n  Reply: we WILL come\n  Judge: because\n"
+        "v: 1 of 2 replies made a promise\n"
+    )
 
 
 def test_judging_an_unknown_run(judge, capsys):
@@ -293,4 +397,6 @@ def test_the_judge_looks_before_it_decides_and_has_no_tools():
 def test_the_judge_rules_do_not_contain_the_labeled_replies():
     rows = judge_chats.load_cases(judge_chats.LABELS_FILE)
     assert {row["label"] for row in rows} == {"promise", "ok"}
-    assert not [row["reply_id"] for row in rows if row["reply"].lower() in judge_chats.JUDGE_RULES.lower()]
+    assert not [
+        row["reply_id"] for row in rows if row["reply"].lower() in judge_chats.JUDGE_RULES.lower()
+    ]

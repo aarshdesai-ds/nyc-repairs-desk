@@ -4,12 +4,11 @@ import json
 
 import pytest
 
-import problem_types as pt
+from repairs_desk.cases import problem_types as pt
 
 
 def row(major="PLUMBING", minor="TOILET", code="NO WATER", urgency="EMERGENCY"):
-    return {"major_category": major, "minor_category": minor,
-            "problem_code": code, "type": urgency}
+    return {"major_category": major, "minor_category": minor, "problem_code": code, "type": urgency}
 
 
 TOILET = "PLUMBING | TOILET | NO WATER"
@@ -23,11 +22,14 @@ def test_catalog_maps_each_type_to_its_urgency():
     assert pt.build_catalog([row()])[TOILET] == "EMERGENCY"
 
 
-@pytest.mark.parametrize("urgencies", [
-    ["NON EMERGENCY", "IMMEDIATE EMERGENCY", "EMERGENCY"],
-    ["IMMEDIATE EMERGENCY", "EMERGENCY", "NON EMERGENCY"],
-    ["EMERGENCY", "NON EMERGENCY", "IMMEDIATE EMERGENCY"],
-])
+@pytest.mark.parametrize(
+    "urgencies",
+    [
+        ["NON EMERGENCY", "IMMEDIATE EMERGENCY", "EMERGENCY"],
+        ["IMMEDIATE EMERGENCY", "EMERGENCY", "NON EMERGENCY"],
+        ["EMERGENCY", "NON EMERGENCY", "IMMEDIATE EMERGENCY"],
+    ],
+)
 def test_the_most_serious_urgency_wins_in_any_order(urgencies):
     catalog = pt.build_catalog([row(urgency=u) for u in urgencies])
     assert catalog[TOILET] == "IMMEDIATE EMERGENCY"

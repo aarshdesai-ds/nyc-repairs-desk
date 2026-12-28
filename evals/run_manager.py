@@ -22,8 +22,8 @@ from google.adk.tools.mcp_tool.mcp_session_manager import StdioConnectionParams
 from mcp import StdioServerParameters
 
 import building
-from database import connect, find_cases, get_history
-from manager_agent import SERVER_FILE, manager_agent, manager_tools
+from repairs_desk.agents.manager_agent import SERVER_FILE, manager_agent, manager_tools
+from repairs_desk.storage.database import connect, find_cases, get_history
 from run_chats import run_turn
 from validate_golden import load_cases
 
@@ -46,7 +46,13 @@ def make_agent(database_file):
         connection_params=StdioConnectionParams(
             server_params=StdioServerParameters(
                 command=sys.executable,
-                args=[str(SERVER_FILE), "--database", str(database_file), "--today", building.TODAY],
+                args=[
+                    str(SERVER_FILE),
+                    "--database",
+                    str(database_file),
+                    "--today",
+                    building.TODAY,
+                ],
             ),
             timeout=30,
         ),

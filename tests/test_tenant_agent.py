@@ -13,17 +13,16 @@ from google.adk.models import BaseLlm, LlmResponse
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-import approvals
-import auth
-import database
+from repairs_desk.auth import auth
+from repairs_desk.cases import approvals
+from repairs_desk.storage import database
 
 _real_load_dotenv = dotenv.load_dotenv
 dotenv.load_dotenv = lambda *args, **kwargs: False
 try:
-    import repairs_service
-    import repairs_workflow
-    import tenant_chat
-    import tenant_tools
+    from repairs_desk.agents import tenant_tools
+    from repairs_desk.cases import repairs_service, repairs_workflow
+    from repairs_desk.chat import tenant_chat
 finally:
     dotenv.load_dotenv = _real_load_dotenv
 
@@ -40,10 +39,15 @@ class FakeIntake(BaseLlm):
 
     async def generate_content_async(self, llm_request, stream=False):
         text = llm_request.contents[-1].parts[0].text
-        answer = {"problems": [MICE] if "mice" in text else [],
-                  "needs_details": "vague" in text and "mice" not in text and "never mind" not in text,
-                  "special": "danger_not_listed" if "gas" in text else
-                             "not_a_repair" if "never mind" in text else "none"}
+        answer = {
+            "problems": [MICE] if "mice" in text else [],
+            "needs_details": "vague" in text and "mice" not in text and "never mind" not in text,
+            "special": "danger_not_listed"
+            if "gas" in text
+            else "not_a_repair"
+            if "never mind" in text
+            else "none",
+        }
         yield model_reply(types.Part(text="{" if "BREAK" in text else json.dumps(answer)))
 
 
@@ -55,8 +59,12 @@ class FakeChat(BaseLlm):
 
     async def generate_content_async(self, llm_request, stream=False):
         if self.calls and not any(p.function_response for p in llm_request.contents[-1].parts):
-            yield model_reply(*[types.Part(function_call=types.FunctionCall(name=n, args=a))
-                                for n, a in self.calls])
+            yield model_reply(
+                *[
+                    types.Part(function_call=types.FunctionCall(name=n, args=a))
+                    for n, a in self.calls
+                ]
+            )
         else:
             yield model_reply(*self.final)
 
@@ -66,7 +74,9 @@ def database_file(tmp_path, monkeypatch):
     path = tmp_path / "repairs.db"
     for module in (tenant_tools, tenant_chat, repairs_service, repairs_workflow):
         monkeypatch.setattr(module, "DATABASE_FILE", path)
-    [intake] = [n for n in repairs_workflow.repairs_workflow.graph.nodes if n.name == "intake_agent"]
+    [intake] = [
+        n for n in repairs_workflow.repairs_workflow.graph.nodes if n.name == "intake_agent"
+    ]
     monkeypatch.setattr(intake, "model", FakeIntake(model="fake"))
     return path
 
@@ -85,28 +95,42 @@ def add_tenant(connection, email="ana@example.com", apartment="3B"):
 
 def call_tools(user_id, *calls, apartment="3B"):
     """Run the real tenant agent, with a model that makes these calls."""
+
     async def run():
         tools = [tenant_tools.get_my_cases, tenant_tools.report_problem, tenant_tools.add_details]
         agent = tenant_chat.tenant_agent.model_copy(
-            update={"model": FakeChat(model="fake", calls=list(calls)), "tools": tools})
+            update={"model": FakeChat(model="fake", calls=list(calls)), "tools": tools}
+        )
         runner = InMemoryRunner(agent=agent, app_name="test")
         session = await runner.session_service.create_session(
-            app_name="test", user_id=str(user_id), state={"apartment": apartment})
+            app_name="test", user_id=str(user_id), state={"apartment": apartment}
+        )
         responses = []
         async for event in runner.run_async(
-                user_id=str(user_id), session_id=session.id,
-                new_message=types.Content(role="user", parts=[types.Part(text="hi")])):
+            user_id=str(user_id),
+            session_id=session.id,
+            new_message=types.Content(role="user", parts=[types.Part(text="hi")]),
+        ):
             responses += [r.response for r in event.get_function_responses()]
         return responses
+
     return asyncio.run(run())
 
 
 def add_case(connection, source_id, apartment="3B", source="tenant"):
-    return database.create_case(connection, {
-        "source": source, "source_id": source_id, "apartment": apartment, "description": source_id})["case_id"]
+    return database.create_case(
+        connection,
+        {
+            "source": source,
+            "source_id": source_id,
+            "apartment": apartment,
+            "description": source_id,
+        },
+    )["case_id"]
 
 
 # cases_for_tenant and get_my_cases
+
 
 def test_a_tenant_sees_only_their_own_cases_newest_first(connection):
     ana = add_tenant(connection)
@@ -136,8 +160,20 @@ def test_get_my_cases_gives_the_agent_only_what_it_needs(connection):
     case_id = add_case(connection, "Mice!")
     [response] = call_tools(user, ("get_my_cases", {}))
     [case] = response["cases"]
-    assert set(case) == {"case_id", "problem", "message", "status", "reported_at", "declined_because"}
-    assert (case["case_id"], case["problem"], case["message"], case["status"]) == (case_id, None, "Mice!", "new")
+    assert set(case) == {
+        "case_id",
+        "problem",
+        "message",
+        "status",
+        "reported_at",
+        "declined_because",
+    }
+    assert (case["case_id"], case["problem"], case["message"], case["status"]) == (
+        case_id,
+        None,
+        "Mice!",
+        "new",
+    )
 
 
 def test_a_tenant_sees_why_a_case_was_declined_and_nothing_internal(connection, monkeypatch):
@@ -150,16 +186,21 @@ def test_a_tenant_sees_why_a_case_was_declined_and_nothing_internal(connection, 
     database.change_status(connection, finished, "closed", "secret note")
     [response] = call_tools(user, ("get_my_cases", {}))
     assert [(c["case_id"], c["status"], c["declined_because"]) for c in response["cases"]] == [
-        (finished, "closed", ""), (declined, "closed", "same as case 1: mice")]
+        (finished, "closed", ""),
+        (declined, "closed", "same as case 1: mice"),
+    ]
     assert {c["reported_at"] for c in response["cases"]} == {"2099-01-15 22:08"}
     assert "secret" not in str(response) and "manager 7" not in str(response)
 
 
-@pytest.mark.parametrize("tool, inputs", [
-    (tenant_tools.get_my_cases, set()),
-    (tenant_tools.report_problem, {"description"}),
-    (tenant_tools.add_details, {"case_id", "details"}),
-])
+@pytest.mark.parametrize(
+    "tool, inputs",
+    [
+        (tenant_tools.get_my_cases, set()),
+        (tenant_tools.report_problem, {"description"}),
+        (tenant_tools.add_details, {"case_id", "details"}),
+    ],
+)
 def test_the_model_cannot_choose_who_it_acts_for(tool, inputs):
     assert set(tool.__annotations__) - {"tool_context", "return"} == inputs
     assert tool.__doc__, "the model needs the docstring to know when to use the tool"
@@ -167,23 +208,38 @@ def test_the_model_cannot_choose_who_it_acts_for(tool, inputs):
 
 def test_the_agent_can_only_look_up_report_and_add_details():
     """It must never get a tool that approves or closes a case."""
-    assert [t.__name__ for t in tenant_chat.tenant_agent.tools] == ["get_my_cases", "report_problem", "add_details"]
+    assert [t.__name__ for t in tenant_chat.tenant_agent.tools] == [
+        "get_my_cases",
+        "report_problem",
+        "add_details",
+    ]
 
 
 # report_problem
+
 
 def test_a_report_becomes_a_case_for_the_signed_in_apartment(connection):
     user = add_tenant(connection)
     [response] = call_tools(user, ("report_problem", {"description": "  mice in apartment 4C  "}))
     [case] = database.cases_for_tenant(connection, user)
-    assert response == {"status": "success", "reply": f"Case {case['case_id']}: The manager will review it."}
-    assert (case["apartment"], case["description"], case["problem_code"]) == ("3B", "mice in apartment 4C", "MICE")
+    assert response == {
+        "status": "success",
+        "reply": f"Case {case['case_id']}: The manager will review it.",
+    }
+    assert (case["apartment"], case["description"], case["problem_code"]) == (
+        "3B",
+        "mice in apartment 4C",
+        "MICE",
+    )
 
 
 def test_two_reports_at_once_are_both_kept(connection):
     user = add_tenant(connection)
-    responses = call_tools(user, ("report_problem", {"description": "mice"}),
-                           ("report_problem", {"description": "smells of gas"}))
+    responses = call_tools(
+        user,
+        ("report_problem", {"description": "mice"}),
+        ("report_problem", {"description": "smells of gas"}),
+    )
     assert len(database.cases_for_tenant(connection, user)) == 2
     assert "Call 911 once you are outside." in responses[1]["reply"]
 
@@ -204,8 +260,12 @@ def test_a_report_the_intake_agent_cannot_read_is_kept(connection):
 
 # add_note and add_details
 
+
 def notes(connection):
-    return [tuple(row) for row in connection.execute("SELECT case_id, user_id, text FROM notes ORDER BY note_id")]
+    return [
+        tuple(row)
+        for row in connection.execute("SELECT case_id, user_id, text FROM notes ORDER BY note_id")
+    ]
 
 
 def add_case_with_status(connection, source_id, *statuses, apartment="3B"):
@@ -232,10 +292,17 @@ def test_get_notes_says_who_wrote_each_one_but_not_their_email(connection):
     user = add_tenant(connection)
     boss = auth.create_user(connection, "boss@example.com", PASSWORD, "manager")["user_id"]
     first, second = add_case(connection, "a"), add_case(connection, "b")
-    for case_id, writer, text in [(first, user, "one"), (second, user, "other"), (first, boss, "two")]:
+    for case_id, writer, text in [
+        (first, user, "one"),
+        (second, user, "other"),
+        (first, boss, "two"),
+    ]:
         database.add_note(connection, case_id, writer, text)
     notes = database.get_notes(connection, first)
-    assert [(note["text"], note["written_by"]) for note in notes] == [("one", "tenant"), ("two", "manager")]
+    assert [(note["text"], note["written_by"]) for note in notes] == [
+        ("one", "tenant"),
+        ("two", "manager"),
+    ]
     assert set(notes[0]) == {"note_id", "text", "created_at", "written_by"}
     assert database.get_notes(connection, 99) == []
 
@@ -246,7 +313,9 @@ def test_details_on_a_case_in_progress_become_a_note(connection):
     add_case(connection, "a newer case")
     before = database.get_case(connection, case_id)
     assert details(user, case_id, "  two of them now ") == {
-        "status": "success", "reply": f"I've added that to case {case_id}."}
+        "status": "success",
+        "reply": f"I've added that to case {case_id}.",
+    }
     assert notes(connection) == [(case_id, user, "two of them now")]
     assert database.get_case(connection, case_id) == before
     assert len(database.cases_for_tenant(connection, user)) == 2
@@ -258,9 +327,16 @@ def test_details_complete_a_vague_case(connection):
     add_case(connection, "a newer case")
     response = details(user, old, " it is mice ")
     new = database.cases_for_tenant(connection, user)[0]
-    assert response == {"status": "success", "reply": f"Case {new['case_id']}: The manager will review it."}
+    assert response == {
+        "status": "success",
+        "reply": f"Case {new['case_id']}: The manager will review it.",
+    }
     assert new["description"] == "a vague message\nit is mice"
-    assert (new["apartment"], new["problem_code"], new["status"]) == ("3B", "MICE", "awaiting_approval")
+    assert (new["apartment"], new["problem_code"], new["status"]) == (
+        "3B",
+        "MICE",
+        "awaiting_approval",
+    )
     assert database.get_case(connection, old)["status"] == "closed"
     assert f"case {new['case_id']}" in database.get_history(connection, old)[-1]["reason"]
     assert notes(connection) == []
@@ -280,7 +356,9 @@ def test_details_are_kept_when_no_repair_is_found(connection):
     assert database.get_case(connection, old)["status"] == "needs_details"
 
 
-@pytest.mark.parametrize("statuses", [["closed"], ["needs_review", "approved", "scheduled", "fixed"]])
+@pytest.mark.parametrize(
+    "statuses", [["closed"], ["needs_review", "approved", "scheduled", "fixed"]]
+)
 def test_a_finished_case_takes_no_details(connection, statuses):
     user = add_tenant(connection)
     case_id = add_case_with_status(connection, "a", *statuses)
@@ -306,10 +384,12 @@ def test_blank_details_are_refused(connection):
 
 # the chat
 
+
 def chat(monkeypatch, lines, final=None, email="ana@example.com", password=PASSWORD, calls=()):
     model = FakeChat(model="fake", calls=list(calls), final=final or [types.Part(text="Hello Ana")])
-    monkeypatch.setattr(tenant_chat, "tenant_agent",
-                        tenant_chat.tenant_agent.model_copy(update={"model": model}))
+    monkeypatch.setattr(
+        tenant_chat, "tenant_agent", tenant_chat.tenant_agent.model_copy(update={"model": model})
+    )
     typed = iter([email, *lines])
     monkeypatch.setattr("builtins.input", lambda prompt: next(typed))
     monkeypatch.setattr(tenant_chat.getpass, "getpass", lambda prompt: password)
@@ -325,7 +405,9 @@ def test_chat_skips_blank_lines_and_stops_at_quit(connection, monkeypatch, capsy
 def test_chat_acts_for_the_person_who_logged_in(connection, monkeypatch):
     add_tenant(connection, "bo@example.com", "4C")
     ana = add_tenant(connection)
-    chat(monkeypatch, ["there are mice", "quit"], calls=[("report_problem", {"description": "mice"})])
+    chat(
+        monkeypatch, ["there are mice", "quit"], calls=[("report_problem", {"description": "mice"})]
+    )
     [case] = database.cases_for_tenant(connection, ana)
     assert case["apartment"] == "3B"
 
@@ -334,12 +416,16 @@ def test_chat_looks_up_the_cases_of_the_person_who_logged_in(connection, monkeyp
     add_tenant(connection, "bo@example.com", "4C")
     ana = add_tenant(connection)
     looked_up = []
-    monkeypatch.setattr(tenant_tools, "cases_for_tenant", lambda conn, user_id: looked_up.append(user_id) or [])
+    monkeypatch.setattr(
+        tenant_tools, "cases_for_tenant", lambda conn, user_id: looked_up.append(user_id) or []
+    )
     chat(monkeypatch, ["any news?", "quit"], calls=[("get_my_cases", {})])
     assert looked_up == [ana]
 
 
-@pytest.mark.parametrize("details", [{"password": "wrong password"}, {"email": "nobody@example.com"}])
+@pytest.mark.parametrize(
+    "details", [{"password": "wrong password"}, {"email": "nobody@example.com"}]
+)
 def test_chat_refuses_a_bad_login(connection, monkeypatch, capsys, details):
     add_tenant(connection)
     chat(monkeypatch, [], **details)
@@ -355,7 +441,11 @@ def test_chat_refuses_a_manager(connection, monkeypatch, capsys):
 def test_chat_joins_the_text_and_skips_parts_without_any(connection, monkeypatch, capsys):
     add_tenant(connection)
     picture = types.Part(inline_data=types.Blob(data=b"x", mime_type="image/png"))
-    chat(monkeypatch, ["hi", "quit"], final=[types.Part(text="One, "), picture, types.Part(text="two.")])
+    chat(
+        monkeypatch,
+        ["hi", "quit"],
+        final=[types.Part(text="One, "), picture, types.Part(text="two.")],
+    )
     assert "Agent: One, two." in capsys.readouterr().out
 
 

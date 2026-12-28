@@ -8,8 +8,8 @@ import sqlite3
 
 import pytest
 
-import auth
-import database
+from repairs_desk.auth import auth
+from repairs_desk.storage import database
 
 PASSWORD = "correct horse battery"
 OTHER = "another long password"
@@ -27,6 +27,7 @@ def fast_hashing(monkeypatch):
 def clock(monkeypatch):
     def set_time(text):
         monkeypatch.setattr(auth, "utc_now", lambda: text)
+
     set_time(NOW)
     return set_time
 
@@ -49,6 +50,7 @@ def log_in(connection, password=PASSWORD, email="ana@example.com"):
 
 
 # passwords
+
 
 def test_password_round_trip():
     saved = auth.hash_password(PASSWORD)
@@ -76,11 +78,17 @@ def test_the_real_settings_are_strong():
 
 # create_user
 
+
 def test_create_a_tenant(connection):
     result = auth.create_user(connection, "  Ana@Example.COM ", PASSWORD, "tenant", " 3b ")
     row = dict(connection.execute("SELECT * FROM users").fetchone())
     assert result == {"status": "success", "user_id": row["user_id"]}
-    assert (row["email"], row["role"], row["apartment"], row["active"]) == ("ana@example.com", "tenant", "3B", 1)
+    assert (row["email"], row["role"], row["apartment"], row["active"]) == (
+        "ana@example.com",
+        "tenant",
+        "3B",
+        1,
+    )
     assert PASSWORD not in str(row)
 
 
@@ -89,13 +97,28 @@ def test_a_manager_has_no_apartment(connection):
     assert log_in(connection, email="boss@example.com")["user"]["apartment"] is None
 
 
-@pytest.mark.parametrize("changes, word", [
-    ({"email": "ana"}, "email"), ({"email": "@example.com"}, "email"), ({"email": "ana@"}, "email"),
-    ({"email": "  "}, "email"), ({"role": "admin"}, "role"), ({"password": "x" * 11}, "at least"),
-    ({"password": "x" * 129}, "at most"), ({"apartment": None}, "apartment"), ({"apartment": "  "}, "apartment"),
-])
+@pytest.mark.parametrize(
+    "changes, word",
+    [
+        ({"email": "ana"}, "email"),
+        ({"email": "@example.com"}, "email"),
+        ({"email": "ana@"}, "email"),
+        ({"email": "  "}, "email"),
+        ({"role": "admin"}, "role"),
+        ({"password": "x" * 11}, "at least"),
+        ({"password": "x" * 129}, "at most"),
+        ({"apartment": None}, "apartment"),
+        ({"apartment": "  "}, "apartment"),
+    ],
+)
 def test_bad_details_create_nothing(connection, changes, word):
-    details = {"email": "ana@example.com", "password": PASSWORD, "role": "tenant", "apartment": "3B", **changes}
+    details = {
+        "email": "ana@example.com",
+        "password": PASSWORD,
+        "role": "tenant",
+        "apartment": "3B",
+        **changes,
+    }
     result = auth.create_user(connection, **details)
     assert result["status"] == "invalid" and word in result["reason"]
     assert connection.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
@@ -114,6 +137,7 @@ def test_an_email_can_only_be_used_once(connection, tenant):
 
 
 # log_in and user_for_token
+
 
 def test_log_in(connection, tenant):
     result = log_in(connection, email=" Ana@example.com ")
@@ -185,6 +209,7 @@ def test_log_out_ends_only_that_session(connection, tenant):
 
 # change_password and close_account
 
+
 def test_change_password_logs_out_everywhere_but_only_that_person(connection, tenant):
     auth.create_user(connection, "bo@example.com", PASSWORD, "tenant", "4C")
     mine, other = log_in(connection)["token"], log_in(connection, email="bo@example.com")["token"]
@@ -196,8 +221,14 @@ def test_change_password_logs_out_everywhere_but_only_that_person(connection, te
     assert log_in(connection, email="bo@example.com")["status"] == "success"
 
 
-@pytest.mark.parametrize("old, new, status", [
-    (OTHER, OTHER, "wrong_password"), (PASSWORD, "short", "invalid"), (PASSWORD, "x" * 129, "invalid")])
+@pytest.mark.parametrize(
+    "old, new, status",
+    [
+        (OTHER, OTHER, "wrong_password"),
+        (PASSWORD, "short", "invalid"),
+        (PASSWORD, "x" * 129, "invalid"),
+    ],
+)
 def test_a_refused_change_keeps_the_old_password(connection, tenant, old, new, status):
     token = log_in(connection)["token"]
     assert auth.change_password(connection, tenant, old, new)["status"] == status
@@ -228,16 +259,22 @@ def test_a_closed_account_is_refused_even_with_a_live_session(connection, tenant
 
 def test_the_database_itself_refuses_a_tenant_without_an_apartment(connection):
     with pytest.raises(sqlite3.IntegrityError):
-        connection.execute("INSERT INTO users (email, password_hash, role, created_at) VALUES ('a', 'b', 'tenant', 'c')")
+        connection.execute(
+            "INSERT INTO users (email, password_hash, role, created_at) VALUES ('a', 'b', 'tenant', 'c')"
+        )
 
 
 # main
 
-@pytest.mark.parametrize("typed, message, created", [
-    ([PASSWORD, PASSWORD], "Manager account created.", 1),
-    ([PASSWORD, OTHER], "don't match", 0),
-    (["short", "short"], "at least 12", 0),
-])
+
+@pytest.mark.parametrize(
+    "typed, message, created",
+    [
+        ([PASSWORD, PASSWORD], "Manager account created.", 1),
+        ([PASSWORD, OTHER], "don't match", 0),
+        (["short", "short"], "at least 12", 0),
+    ],
+)
 def test_main_creates_a_manager(tmp_path, monkeypatch, capsys, typed, message, created):
     monkeypatch.setattr(auth, "DATABASE_FILE", tmp_path / "test.db")
     monkeypatch.setattr("builtins.input", lambda prompt: "boss@example.com")
@@ -247,15 +284,20 @@ def test_main_creates_a_manager(tmp_path, monkeypatch, capsys, typed, message, c
     assert message in output and PASSWORD not in output
     conn = database.connect(tmp_path / "test.db")
     database.create_tables(conn)
-    assert conn.execute("SELECT COUNT(*) FROM users WHERE role = 'manager'").fetchone()[0] == created
+    assert (
+        conn.execute("SELECT COUNT(*) FROM users WHERE role = 'manager'").fetchone()[0] == created
+    )
     conn.close()
 
 
-@pytest.mark.parametrize("args, message, saved", [
-    (("tenant", "3b"), "Tenant account created.", [("tenant", "3B")]),
-    (("tenant",), "a tenant needs an apartment", []),
-    (("admin",), "the role must be tenant or manager", []),
-])
+@pytest.mark.parametrize(
+    "args, message, saved",
+    [
+        (("tenant", "3b"), "Tenant account created.", [("tenant", "3B")]),
+        (("tenant",), "a tenant needs an apartment", []),
+        (("admin",), "the role must be tenant or manager", []),
+    ],
+)
 def test_main_creates_a_tenant(tmp_path, monkeypatch, capsys, args, message, saved):
     monkeypatch.setattr(auth, "DATABASE_FILE", tmp_path / "test.db")
     monkeypatch.setattr("builtins.input", lambda prompt: "ana@example.com")

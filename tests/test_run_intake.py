@@ -19,7 +19,11 @@ finally:
 
 GOOD = {"problems": ["PLUMBING | TOILET | NO WATER"], "needs_details": False, "special": "none"}
 CASES = [
-    {"case_id": "P-001", "message": "My toilet has no water \u2013 since 9pm", "notes": "SECRET ANSWER"},
+    {
+        "case_id": "P-001",
+        "message": "My toilet has no water \u2013 since 9pm",
+        "notes": "SECRET ANSWER",
+    },
     {"case_id": "P-002", "message": "BREAK", "notes": "SECRET ANSWER"},
     {"case_id": "P-003", "message": "The toilet again", "notes": "SECRET ANSWER"},
 ]
@@ -62,6 +66,7 @@ def ask(*messages):
     async def ask_all():
         runner = InMemoryRunner(agent=run_intake.intake_agent, app_name=run_intake.APP_NAME)
         return [await run_intake.ask_agent(runner, m) for m in messages]
+
     return asyncio.run(ask_all())
 
 
@@ -99,7 +104,10 @@ def test_main_saves_one_line_per_case_and_survives_a_failure(tmp_path, cases_fil
     asyncio.run(run_intake.main("v1", cases_file))
     lines = saved(tmp_path)
     assert [(line["case_id"], line["status"]) for line in lines] == [
-        ("P-001", "success"), ("P-002", "failed"), ("P-003", "success")]
+        ("P-001", "success"),
+        ("P-002", "failed"),
+        ("P-003", "success"),
+    ]
     assert lines[0]["result"] == GOOD
     assert lines[1]["reason"]
 

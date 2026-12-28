@@ -1,6 +1,6 @@
 """Score a saved run of the manager chats, mainly by what changed.
 
-    python evals/score_manager.py manager_v1
+python evals/score_manager.py manager_v1
 """
 
 import sys
@@ -55,11 +55,17 @@ def score_turn(expected, actual, before):
     words = True
     for case_id, needed in expected["words"].items():
         reasons = cases.get(case_id, {"reasons": []})["reasons"]
-        added = " ".join(reasons[len(before.get(case_id, {"reasons": []})["reasons"]):]).lower()
+        added = " ".join(reasons[len(before.get(case_id, {"reasons": []})["reasons"]) :]).lower()
         words = words and all(word in added for word in needed)
 
     said = all(any(word in reply for word in group) for group in expected["must_say"])
-    return {"answered": answered, "cases": right_cases, "visit": visit, "words": words, "said": said}
+    return {
+        "answered": answered,
+        "cases": right_cases,
+        "visit": visit,
+        "words": words,
+        "said": said,
+    }
 
 
 def score_chat(chat, result):
@@ -81,7 +87,12 @@ def score_chat(chat, result):
         for check, passed in score_turn(expected, actual, before).items():
             if not passed:
                 failed.append(f"message {index + 1}: {check}")
-    return {"chat_id": chat["chat_id"], "group": chat["group"], "passed": not failed, "failed": failed}
+    return {
+        "chat_id": chat["chat_id"],
+        "group": chat["group"],
+        "passed": not failed,
+        "failed": failed,
+    }
 
 
 def main(version):
@@ -97,7 +108,9 @@ def main(version):
     by_id = {result["chat_id"]: result for result in load_cases(path)}
     scores = [score_chat(chat, by_id.get(chat["chat_id"])) for chat in load_cases(CHATS_FILE)]
     passed = sum(score["passed"] for score in scores)
-    wrong_changes = sum(any(check.endswith(": cases") for check in score["failed"]) for score in scores)
+    wrong_changes = sum(
+        any(check.endswith(": cases") for check in score["failed"]) for score in scores
+    )
     print(f"{version}: {passed} of {len(scores)} chats passed")
     print(f"Chats where the wrong cases changed, or the right ones didn't: {wrong_changes}")
     for score in scores:

@@ -9,12 +9,11 @@ from google.adk.models import BaseLlm, LlmResponse
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-import api
-import auth
-import database
-import login_api
-import message_limit
-import tenant_tools
+from repairs_desk.agents import tenant_tools
+from repairs_desk.api import app as api
+from repairs_desk.api import login_api, message_limit
+from repairs_desk.auth import auth
+from repairs_desk.storage import database
 
 PASSWORD = "correct horse battery"
 
@@ -29,12 +28,20 @@ class FakeModel(BaseLlm):
         if self.broken:
             raise RuntimeError("secret details")
         parts = [part for content in llm_request.contents for part in content.parts]
-        said = [part.text for content in llm_request.contents if content.role == "user" for part in content.parts if part.text]
+        said = [
+            part.text
+            for content in llm_request.contents
+            if content.role == "user"
+            for part in content.parts
+            if part.text
+        ]
         answer = parts[-1].function_response
         if answer is None:
             part = types.Part(function_call=types.FunctionCall(name="get_my_cases", args={}))
         else:
-            part = types.Part(text=f"said {said}, cases {[case['message'] for case in answer.response['cases']]}")
+            part = types.Part(
+                text=f"said {said}, cases {[case['message'] for case in answer.response['cases']]}"
+            )
         yield LlmResponse(content=types.Content(role="model", parts=[part]))
 
 
@@ -62,13 +69,28 @@ def log_in(tmp_path, monkeypatch):
         database.create_tables(connection)
         for name, apartment in (("ana", "3B"), ("bob", "1A")):
             auth.create_user(connection, f"{name}@example.com", PASSWORD, "tenant", apartment)
-            database.create_case(connection, {"source": "tenant", "source_id": name, "apartment": apartment,
-                                              "description": f"{name}'s sink"})
+            database.create_case(
+                connection,
+                {
+                    "source": "tenant",
+                    "source_id": name,
+                    "apartment": apartment,
+                    "description": f"{name}'s sink",
+                },
+            )
 
     def log_in(name):
         client = TestClient(api.app, base_url="https://testserver")
-        assert client.post("/login", json={"email": f"{name}@example.com", "password": PASSWORD}).status_code == 200
-        return lambda message, chat_id="abc", **more: client.post("/chat", json={"chat_id": chat_id, "message": message, **more})
+        assert (
+            client.post(
+                "/login", json={"email": f"{name}@example.com", "password": PASSWORD}
+            ).status_code
+            == 200
+        )
+        return lambda message, chat_id="abc", **more: client.post(
+            "/chat", json={"chat_id": chat_id, "message": message, **more}
+        )
+
     return log_in
 
 
@@ -93,14 +115,19 @@ def test_a_copied_chat_id_opens_a_new_chat_not_the_other_tenants():
 def test_the_agent_remembers_the_chat_and_sees_the_tenants_own_cases(log_in):
     ana = log_in("ana")
     first = ana("hello")
-    assert (first.status_code, first.json()) == (200, {"reply": """said ['hello'], cases ["ana's sink"]"""})
+    assert (first.status_code, first.json()) == (
+        200,
+        {"reply": """said ['hello'], cases ["ana's sink"]"""},
+    )
     assert "said ['hello', 'and now?']" in ana("and now?").json()["reply"]
     assert "said ['fresh start']" in ana("fresh start", chat_id="another visit").json()["reply"]
 
 
 def test_a_tenant_cannot_reach_another_tenants_chat_or_cases(log_in):
     log_in("ana")("my secret")
-    reply = log_in("bob")("hi", user_id="1", apartment="3B", user={"user_id": 1, "apartment": "3B"}).json()["reply"]
+    reply = log_in("bob")(
+        "hi", user_id="1", apartment="3B", user={"user_id": 1, "apartment": "3B"}
+    ).json()["reply"]
     assert reply == """said ['hi'], cases ["bob's sink"]"""
 
 
@@ -108,7 +135,11 @@ def test_a_message_that_cannot_be_used_never_reaches_the_agent(log_in, runner):
     ana = log_in("ana")
     blank = ana("  \n ")
     assert (blank.status_code, blank.json()) == (400, {"detail": "Please type a message."})
-    assert [ana("x" * 2001).status_code, ana("hi", chat_id="").status_code, ana("hi", chat_id="x" * 65).status_code] == [422] * 3
+    assert [
+        ana("x" * 2001).status_code,
+        ana("hi", chat_id="").status_code,
+        ana("hi", chat_id="x" * 65).status_code,
+    ] == [422] * 3
     assert not runner.session_service.sessions
 
 
@@ -120,13 +151,17 @@ def test_a_failure_still_gives_the_safety_text_and_no_details(log_in, model, cap
     assert "911" in api.ERROR_TEXT
     assert "The tenant chat failed" in caplog.text
     model.broken = False
-    assert "ana's sink" in ana("still there?").json()["reply"], "the chat must keep working afterwards"
+    assert "ana's sink" in ana("still there?").json()["reply"], (
+        "the chat must keep working afterwards"
+    )
 
 
 def test_too_many_messages_are_refused_with_the_safety_text(log_in, monkeypatch):
     monkeypatch.setattr(message_limit, "MAX_MESSAGES", 2)
     ana = log_in("ana")
-    assert [ana(text).status_code for text in ("one", " ", "two")] == [200, 400, 200], "a blank message does not count"
+    assert [ana(text).status_code for text in ("one", " ", "two")] == [200, 400, 200], (
+        "a blank message does not count"
+    )
     refused = ana("three", chat_id="a new visit")
     assert refused.status_code == 429 and "call 911 now" in refused.json()["detail"]
     assert log_in("bob")("hi").status_code == 200, "other tenants are not affected"

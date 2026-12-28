@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "repairs_desk"
+version = "0.1.0"
+description = "A repairs desk for a small New York City building: tenant chat, intake, manager approvals and legal deadlines, built with Google ADK"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "google-adk",
+    "google-genai",
+    "mcp",
+    "pydantic",
+    "python-dotenv",
+    "pyyaml",
+    "tzdata",
+    "uvicorn",
+]
+
+[project.optional-dependencies]
+dev = [
+    "httpx",
+    "pytest",
+    "ruff",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "llm: calls the Gemini API (needs GOOGLE_API_KEY, costs money). Skip with: pytest -m \"not llm\"",
+]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests", "evals"]
+
+[tool.ruff.lint]
+# E/W: style errors and whitespace, F: likely bugs (unused or undefined names), I: import order
+select = ["E", "F", "I", "W"]
+ignore = [
+    "E501",  # line length: the long prompt strings cannot be wrapped
+    "E731",  # lambdas assigned to names: rewriting them as functions would change the code
+    "E741",  # a variable named l: renaming it would change the code
+]
+
+[tool.ruff.lint.per-file-ignores]
+# These files set up the import path or load .env before their imports, on purpose.
+"evals/*.py" = ["E402"]
+"src/repairs_desk/cases/repairs_service.py" = ["E402"]
+# Spaces inside a docstring: text in strings is left as written.
+"src/repairs_desk/deadlines/violations.py" = ["W293"]

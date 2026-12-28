@@ -12,7 +12,7 @@ from datetime import date, datetime, timezone
 
 import pytest
 
-import database
+from repairs_desk.storage import database
 
 FIRST_TIME = "2026-12-24T10:00:00+00:00"
 LATER_TIME = "2026-12-24T11:00:00+00:00"
@@ -50,6 +50,7 @@ def count(connection, table):
 
 # --- connect, create_tables and utc_now ------------------------------------
 
+
 def test_create_tables_twice_keeps_the_data(connection):
     case_id = add(connection)
     database.create_tables(connection)
@@ -60,7 +61,8 @@ def test_history_needs_a_real_case(connection):
     with pytest.raises(sqlite3.IntegrityError):
         connection.execute(
             "INSERT INTO history (case_id, new_status, reason, changed_at)"
-            " VALUES (999, 'new', 'x', 'x')")
+            " VALUES (999, 'new', 'x', 'x')"
+        )
 
 
 def test_utc_now_has_the_time_and_utc_zone():
@@ -72,23 +74,41 @@ def test_utc_now_has_the_time_and_utc_zone():
 
 # --- create_case and get_case ----------------------------------------------
 
+
 def test_create_case_fills_in_the_defaults(connection):
     assert database.create_case(connection, tenant_case()) == {"status": "success", "case_id": 1}
     assert database.get_case(connection, 1) == {
-        "case_id": 1, "source": "tenant", "source_id": "m1", "issue_number": 1,
-        "apartment": None, "description": "No heat.", "major_category": None,
-        "minor_category": None, "problem_code": None, "urgency": None, "status": "new",
-        "correct_by": None, "certify_by": None,
-        "created_at": FIRST_TIME, "updated_at": FIRST_TIME,
+        "case_id": 1,
+        "source": "tenant",
+        "source_id": "m1",
+        "issue_number": 1,
+        "apartment": None,
+        "description": "No heat.",
+        "major_category": None,
+        "minor_category": None,
+        "problem_code": None,
+        "urgency": None,
+        "status": "new",
+        "correct_by": None,
+        "certify_by": None,
+        "created_at": FIRST_TIME,
+        "updated_at": FIRST_TIME,
     }
 
 
 def test_create_case_saves_every_field(connection):
     case = {
-        "source": "city", "source_id": "19329466", "issue_number": 2, "apartment": "4C",
-        "description": "Mice", "major_category": "UNSANITARY CONDITION",
-        "minor_category": "PESTS", "problem_code": "MICE", "urgency": "NON EMERGENCY",
-        "correct_by": date(2026, 12, 6), "certify_by": date(2026, 12, 11),
+        "source": "city",
+        "source_id": "19329466",
+        "issue_number": 2,
+        "apartment": "4C",
+        "description": "Mice",
+        "major_category": "UNSANITARY CONDITION",
+        "minor_category": "PESTS",
+        "problem_code": "MICE",
+        "urgency": "NON EMERGENCY",
+        "correct_by": date(2026, 12, 6),
+        "certify_by": date(2026, 12, 11),
     }
     case_id = database.create_case(connection, case)["case_id"]
     saved = database.get_case(connection, case_id)
@@ -105,9 +125,16 @@ def test_create_case_does_not_change_the_callers_dict(connection):
 
 def test_create_case_starts_the_history(connection):
     case_id = add(connection)
-    assert database.get_history(connection, case_id) == [{
-        "history_id": 1, "case_id": case_id, "old_status": None, "new_status": "new",
-        "reason": "case created", "changed_at": FIRST_TIME}]
+    assert database.get_history(connection, case_id) == [
+        {
+            "history_id": 1,
+            "case_id": case_id,
+            "old_status": None,
+            "new_status": "new",
+            "reason": "case created",
+            "changed_at": FIRST_TIME,
+        }
+    ]
 
 
 def test_the_same_case_is_saved_once(connection):
@@ -126,8 +153,7 @@ def test_a_repeat_gives_back_its_own_id(connection):
     assert repeats == [{"status": "already_exists", "case_id": i} for i in ids]
 
 
-@pytest.mark.parametrize("changes", [
-    {"issue_number": 2}, {"source_id": "m2"}, {"source": "city"}])
+@pytest.mark.parametrize("changes", [{"issue_number": 2}, {"source_id": "m2"}, {"source": "city"}])
 def test_a_different_issue_message_or_source_is_a_new_case(connection, changes):
     assert add(connection) != add(connection, **changes)
 
@@ -156,18 +182,25 @@ def test_get_case_that_does_not_exist(connection):
 
 # --- change_status ---------------------------------------------------------
 
+
 def test_change_status_updates_the_case_and_its_history(connection, monkeypatch):
     case_id, other_id = add(connection), add(connection, source_id="m2")
     monkeypatch.setattr(database, "utc_now", lambda: LATER_TIME)
     result = database.change_status(connection, case_id, "awaiting_approval", "Needs a plumber")
-    assert result == {
-        "status": "success", "old_status": "new", "new_status": "awaiting_approval"}
+    assert result == {"status": "success", "old_status": "new", "new_status": "awaiting_approval"}
     case = database.get_case(connection, case_id)
     assert (case["status"], case["created_at"], case["updated_at"]) == (
-        "awaiting_approval", FIRST_TIME, LATER_TIME)
+        "awaiting_approval",
+        FIRST_TIME,
+        LATER_TIME,
+    )
     last = database.get_history(connection, case_id)[-1]
     assert (last["old_status"], last["new_status"], last["reason"], last["changed_at"]) == (
-        "new", "awaiting_approval", "Needs a plumber", LATER_TIME)
+        "new",
+        "awaiting_approval",
+        "Needs a plumber",
+        LATER_TIME,
+    )
     assert database.get_case(connection, other_id)["status"] == "new"
 
 
@@ -179,7 +212,9 @@ def test_change_status_of_a_missing_case(connection):
 def test_move_that_is_not_allowed_changes_nothing(connection, new_status):
     case_id = add(connection)
     assert database.change_status(connection, case_id, new_status, "x") == {
-        "status": "not_allowed", "current_status": "new"}
+        "status": "not_allowed",
+        "current_status": "new",
+    }
     assert database.get_case(connection, case_id)["status"] == "new"
     assert len(database.get_history(connection, case_id)) == 1
 
@@ -188,7 +223,8 @@ def test_move_that_is_not_allowed_changes_nothing(connection, new_status):
 def test_other_work_cannot_skip_the_manager(connection, urgency):
     case_id = add(connection, urgency=urgency)
     assert database.change_status(connection, case_id, "approved", "x") == {
-        "status": "approval_required"}
+        "status": "approval_required"
+    }
     assert database.get_case(connection, case_id)["status"] == "new"
     assert len(database.get_history(connection, case_id)) == 1
 
@@ -240,6 +276,7 @@ def test_changes_are_still_there_after_reopening(tmp_path):
 
 # --- get_history -----------------------------------------------------------
 
+
 def test_history_of_a_whole_repair_is_in_order(connection):
     case_id, other_id = add(connection), add(connection, source_id="m2")
     move(connection, case_id, "awaiting_approval", "approved")
@@ -258,30 +295,37 @@ def test_history_of_a_missing_case_is_empty(connection):
 TO_FIXED = ("awaiting_approval", "approved", "scheduled", "fixed")
 
 
-@pytest.mark.parametrize("correct_by, certify_by, moves, next_deadline", [
-    (date(2026, 12, 20), None, (), "2026-12-20"),           # already missed
-    (date(2026, 12, 27), None, (), "2026-12-27"),           # right on the limit
-    (date(2026, 12, 28), None, (), None),                   # one day too far
-    (date(2026, 12, 1), date(2026, 12, 26), TO_FIXED, "2026-12-26"),
-    (date(2026, 12, 1), date(2026, 12, 28), TO_FIXED, None),
-    (date(2026, 12, 28), date(2026, 12, 26), (), None),     # certify date waits for the fix
-    (date(2026, 12, 20), date(2026, 12, 26), ("closed",), None),
-    (None, None, (), None),
-])
+@pytest.mark.parametrize(
+    "correct_by, certify_by, moves, next_deadline",
+    [
+        (date(2026, 12, 20), None, (), "2026-12-20"),  # already missed
+        (date(2026, 12, 27), None, (), "2026-12-27"),  # right on the limit
+        (date(2026, 12, 28), None, (), None),  # one day too far
+        (date(2026, 12, 1), date(2026, 12, 26), TO_FIXED, "2026-12-26"),
+        (date(2026, 12, 1), date(2026, 12, 28), TO_FIXED, None),
+        (date(2026, 12, 28), date(2026, 12, 26), (), None),  # certify date waits for the fix
+        (date(2026, 12, 20), date(2026, 12, 26), ("closed",), None),
+        (None, None, (), None),
+    ],
+)
 def test_due_cases(connection, correct_by, certify_by, moves, next_deadline):
     case_id = add(connection, correct_by=correct_by, certify_by=certify_by)
     move(connection, case_id, *moves)
     due = database.due_cases(connection, TODAY, 3)
-    expected = [] if next_deadline is None else [
-        {**database.get_case(connection, case_id), "next_deadline": next_deadline}]
+    expected = (
+        []
+        if next_deadline is None
+        else [{**database.get_case(connection, case_id), "next_deadline": next_deadline}]
+    )
     assert due == expected
 
 
 def test_due_cases_puts_the_most_urgent_first(connection):
     # Created out of order. The fixed case sorts by its certify date.
     late = add(connection, source_id="a", correct_by=date(2026, 12, 26))
-    fixed = add(connection, source_id="b", correct_by=date(2026, 12, 1),
-                certify_by=date(2026, 12, 25))
+    fixed = add(
+        connection, source_id="b", correct_by=date(2026, 12, 1), certify_by=date(2026, 12, 25)
+    )
     early = add(connection, source_id="c", correct_by=date(2026, 12, 20))
     move(connection, fixed, *TO_FIXED)
     due = database.due_cases(connection, TODAY, 3)
@@ -289,6 +333,7 @@ def test_due_cases_puts_the_most_urgent_first(connection):
 
 
 # cases_for_message
+
 
 def test_cases_for_message_are_in_issue_order(connection):
     second = add(connection, issue_number=2)
@@ -310,10 +355,16 @@ def test_find_cases_puts_emergencies_first_and_filters_by_status():
     conn = database.connect(":memory:")
     database.create_tables(conn)
     ids = {}
-    for name, urgency in [("tap", "NON EMERGENCY"), ("unknown", None), ("heat", "EMERGENCY"),
-                          ("gas", "IMMEDIATE EMERGENCY"), ("heat 2", "EMERGENCY")]:
-        ids[name] = database.create_case(conn, {
-            "source": "tenant", "source_id": name, "description": name, "urgency": urgency})["case_id"]
+    for name, urgency in [
+        ("tap", "NON EMERGENCY"),
+        ("unknown", None),
+        ("heat", "EMERGENCY"),
+        ("gas", "IMMEDIATE EMERGENCY"),
+        ("heat 2", "EMERGENCY"),
+    ]:
+        ids[name] = database.create_case(
+            conn, {"source": "tenant", "source_id": name, "description": name, "urgency": urgency}
+        )["case_id"]
     database.change_status(conn, ids["tap"], "closed", "test")
     names = lambda status=None: [case["description"] for case in database.find_cases(conn, status)]
     assert names() == ["gas", "heat", "heat 2", "tap", "unknown"]
@@ -331,6 +382,12 @@ def test_the_server_can_choose_where_the_database_is(tmp_path, setting):
     if setting:
         expected = tmp_path / setting
         env["REPAIRS_DATABASE"] = str(expected)
-    code = "import database, auth, daily_check; print(database.DATABASE_FILE, auth.DATABASE_FILE, daily_check.DATABASE_FILE, sep='\\n')"
-    result = subprocess.run([sys.executable, "-B", "-c", code], cwd=database.PROJECT_DIR, env=env, capture_output=True, text=True)
+    code = "from repairs_desk.storage import database; from repairs_desk.auth import auth; from repairs_desk.deadlines import daily_check; print(database.DATABASE_FILE, auth.DATABASE_FILE, daily_check.DATABASE_FILE, sep='\\n')"
+    result = subprocess.run(
+        [sys.executable, "-B", "-c", code],
+        cwd=database.PROJECT_DIR,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
     assert result.stdout.splitlines() == [str(expected)] * 3, result.stderr

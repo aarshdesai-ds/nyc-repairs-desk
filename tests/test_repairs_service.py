@@ -14,13 +14,13 @@ from google.adk import Workflow
 from google.adk.models import BaseLlm, LlmResponse
 from google.genai import types
 
-import database
-import repairs_workflow
+from repairs_desk.cases import repairs_workflow
+from repairs_desk.storage import database
 
 _real_load_dotenv = dotenv.load_dotenv
 dotenv.load_dotenv = lambda *args, **kwargs: False
 try:
-    import repairs_service
+    from repairs_desk.cases import repairs_service
 finally:
     dotenv.load_dotenv = _real_load_dotenv
 
@@ -29,7 +29,9 @@ SCALD = "PLUMBING | WATER SUPPLY | SCALDING HOT WATER"
 
 
 def reply(problems=(), needs_details=False, special="none"):
-    return json.dumps({"problems": list(problems), "needs_details": needs_details, "special": special})
+    return json.dumps(
+        {"problems": list(problems), "needs_details": needs_details, "special": special}
+    )
 
 
 class FakeModel(BaseLlm):
@@ -54,8 +56,9 @@ def send(answer, source_id="msg-1", text="Help!", apartment="3B", seen=None):
     """Send one message through the real workflow, with a fixed model answer."""
     model = FakeModel(model="fake", answer=answer, seen=[])
     [(start, agent, *steps)] = repairs_workflow.repairs_workflow.edges
-    workflow = Workflow(name="repairs_workflow",
-                        edges=[(start, agent.model_copy(update={"model": model}), *steps)])
+    workflow = Workflow(
+        name="repairs_workflow", edges=[(start, agent.model_copy(update={"model": model}), *steps)]
+    )
     runner = repairs_service.InMemoryRunner(agent=workflow, app_name=repairs_service.APP_NAME)
     message = {"source_id": source_id, "apartment": apartment, "text": text}
     cases = asyncio.run(repairs_service.handle_message(runner, message))
@@ -67,7 +70,9 @@ def send(answer, source_id="msg-1", text="Help!", apartment="3B", seen=None):
 def test_a_message_becomes_saved_cases(database_file):
     cases = send(reply([MICE, SCALD]), text="Mice, and the tap burns")
     assert [(c["problem_code"], c["status"], c["apartment"]) for c in cases] == [
-        ("MICE", "awaiting_approval", "3B"), ("SCALDING HOT WATER", "approved", "3B")]
+        ("MICE", "awaiting_approval", "3B"),
+        ("SCALDING HOT WATER", "approved", "3B"),
+    ]
     assert {c["description"] for c in cases} == {"Mice, and the tap burns"}
     connection = database.connect(database_file)
     assert database.cases_for_message(connection, "tenant", "msg-1") == cases
@@ -89,7 +94,9 @@ def test_a_gas_smell_reaches_a_person():
     assert (case["status"], case["urgency"]) == ("needs_review", "IMMEDIATE EMERGENCY")
 
 
-@pytest.mark.parametrize("answer", ['{"problems": [', "", "Sorry, I can't help", reply(special="fire")])
+@pytest.mark.parametrize(
+    "answer", ['{"problems": [', "", "Sorry, I can't help", reply(special="fire")]
+)
 def test_a_failed_answer_still_creates_a_case(answer, caplog):
     with caplog.at_level(logging.ERROR, logger="repairs_service"):
         [case] = send(answer, text="My ceiling is about to drop")

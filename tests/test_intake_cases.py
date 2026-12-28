@@ -2,13 +2,18 @@
 
 import pytest
 
-import database
-import intake_cases as ic
+from repairs_desk.cases import intake_cases as ic
+from repairs_desk.storage import database
 
 MICE, LEAK, SCALD = "PESTS | MICE | SEEN", "WATER | LEAK | SLOW", "WATER | HOT | SCALDING"
 CATALOG = {MICE: "NON EMERGENCY", LEAK: "EMERGENCY", SCALD: "IMMEDIATE EMERGENCY"}
 MESSAGE = {"source_id": "msg-1", "apartment": "3B", "text": "  Help, mice! "}
-BASE = {"source": "tenant", "source_id": "msg-1", "apartment": "3B", "description": "  Help, mice! "}
+BASE = {
+    "source": "tenant",
+    "source_id": "msg-1",
+    "apartment": "3B",
+    "description": "  Help, mice! ",
+}
 
 
 def plan(problems=(), needs_details=False, special="none"):
@@ -30,15 +35,26 @@ def connection():
 
 # make_case
 
+
 def test_a_known_problem_becomes_a_full_case():
     assert ic.make_case(MESSAGE, 2, MICE, CATALOG) == {
-        "case": {**BASE, "issue_number": 2, "major_category": "PESTS", "minor_category": "MICE",
-                 "problem_code": "SEEN", "urgency": "NON EMERGENCY"},
-        "next_status": "awaiting_approval", "reason": "waiting for the manager"}
+        "case": {
+            **BASE,
+            "issue_number": 2,
+            "major_category": "PESTS",
+            "minor_category": "MICE",
+            "problem_code": "SEEN",
+            "urgency": "NON EMERGENCY",
+        },
+        "next_status": "awaiting_approval",
+        "reason": "waiting for the manager",
+    }
 
 
-@pytest.mark.parametrize("problem, status", [
-    (MICE, "awaiting_approval"), (LEAK, "awaiting_approval"), (SCALD, "approved")])
+@pytest.mark.parametrize(
+    "problem, status",
+    [(MICE, "awaiting_approval"), (LEAK, "awaiting_approval"), (SCALD, "approved")],
+)
 def test_only_immediate_emergencies_skip_the_manager(problem, status):
     assert ic.make_case(MESSAGE, 1, problem, CATALOG)["next_status"] == status
 
@@ -52,29 +68,40 @@ def test_an_invented_label_goes_to_a_person(problem):
 
 # plan_cases
 
+
 def test_each_problem_gets_its_own_numbered_case():
     assert summary(plan([MICE, SCALD])) == [
-        (1, "awaiting_approval", "NON EMERGENCY"), (2, "approved", "IMMEDIATE EMERGENCY")]
+        (1, "awaiting_approval", "NON EMERGENCY"),
+        (2, "approved", "IMMEDIATE EMERGENCY"),
+    ]
 
 
 def test_a_repeated_label_is_one_case_and_leaves_no_gap():
     assert summary(plan([MICE, MICE, SCALD])) == [
-        (1, "awaiting_approval", "NON EMERGENCY"), (2, "approved", "IMMEDIATE EMERGENCY")]
+        (1, "awaiting_approval", "NON EMERGENCY"),
+        (2, "approved", "IMMEDIATE EMERGENCY"),
+    ]
 
 
 def test_an_emergency_is_kept_when_details_are_missing():
     assert summary(plan([SCALD], needs_details=True)) == [
-        (1, "approved", "IMMEDIATE EMERGENCY"), (2, "needs_details", None)]
+        (1, "approved", "IMMEDIATE EMERGENCY"),
+        (2, "needs_details", None),
+    ]
 
 
 def test_a_danger_goes_to_a_person_as_an_emergency():
-    assert summary(plan(special="danger_not_listed")) == [(1, "needs_review", "IMMEDIATE EMERGENCY")]
+    assert summary(plan(special="danger_not_listed")) == [
+        (1, "needs_review", "IMMEDIATE EMERGENCY")
+    ]
 
 
 def test_a_danger_is_kept_beside_other_problems():
     assert summary(plan([MICE], needs_details=True, special="danger_not_listed")) == [
-        (1, "awaiting_approval", "NON EMERGENCY"), (2, "needs_review", "IMMEDIATE EMERGENCY"),
-        (3, "needs_details", None)]
+        (1, "awaiting_approval", "NON EMERGENCY"),
+        (2, "needs_review", "IMMEDIATE EMERGENCY"),
+        (3, "needs_details", None),
+    ]
 
 
 def test_not_a_repair_needs_no_case():
@@ -90,18 +117,25 @@ def test_an_answer_with_nothing_in_it_goes_to_a_person():
 
 # save_cases
 
+
 def test_saved_cases_have_their_first_status_and_reason(connection):
     saved = ic.save_cases(connection, plan([MICE, SCALD]))
     assert [c["status"] for c in saved] == ["awaiting_approval", "approved"]
     history = database.get_history(connection, saved[1]["case_id"])
     assert [(h["new_status"], h["reason"]) for h in history] == [
-        ("new", "case created"), ("approved", "immediate emergency, no approval needed")]
+        ("new", "case created"),
+        ("approved", "immediate emergency, no approval needed"),
+    ]
 
 
 def test_every_kind_of_plan_can_be_saved(connection):
     plans = plan([MICE, "MADE | UP | LABEL"], needs_details=True, special="danger_not_listed")
     assert [c["status"] for c in ic.save_cases(connection, plans)] == [
-        "awaiting_approval", "needs_review", "needs_review", "needs_details"]
+        "awaiting_approval",
+        "needs_review",
+        "needs_review",
+        "needs_details",
+    ]
 
 
 def test_saving_twice_changes_nothing(connection):
