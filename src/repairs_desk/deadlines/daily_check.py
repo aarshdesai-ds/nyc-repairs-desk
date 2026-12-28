@@ -1,11 +1,11 @@
+import asyncio
 import logging
 from contextlib import closing
 from datetime import datetime
 from zoneinfo import ZoneInfo
-import asyncio
 
-from repairs_desk.storage.database import DATABASE_FILE, PROJECT_DIR, connect, create_tables
 from repairs_desk.deadlines.deadline_checks import check_deadlines
+from repairs_desk.storage.database import DATABASE_FILE, PROJECT_DIR, connect, create_tables
 from repairs_desk.utils.config import config as app_config
 
 NEW_YORK = ZoneInfo("America/New_York")

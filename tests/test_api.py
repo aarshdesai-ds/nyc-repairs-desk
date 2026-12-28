@@ -9,11 +9,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from repairs_desk.api import app as api
-from repairs_desk.cases import approvals
-from repairs_desk.auth import auth
-from repairs_desk.storage import database
 from repairs_desk.api import login_api
+from repairs_desk.auth import auth
+from repairs_desk.cases import approvals
 from repairs_desk.deadlines.deadline_checks import check_deadlines
+from repairs_desk.storage import database
 
 PASSWORD = "correct horse battery"
 OPEN_TO_ALL = {"/login", "/logout", "/me"}

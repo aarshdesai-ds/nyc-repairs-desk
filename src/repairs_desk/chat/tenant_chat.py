@@ -1,14 +1,14 @@
 import asyncio
 import getpass
-from contextlib import closing
 import logging
+from contextlib import closing
 
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
+from repairs_desk.agents.tenant_agent import tenant_agent
 from repairs_desk.auth.auth import log_in
 from repairs_desk.storage.database import DATABASE_FILE, connect, create_tables
-from repairs_desk.agents.tenant_agent import tenant_agent
 
 APP_NAME = "tenant_chat"
 ERROR_TEXT = "Sorry, something went wrong. If anyone is in danger, call 911 now."

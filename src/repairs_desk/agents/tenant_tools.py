@@ -1,14 +1,23 @@
 from contextlib import closing
 
-from google.adk.tools import ToolContext
 from google.adk.runners import InMemoryRunner
+from google.adk.tools import ToolContext
 
-from repairs_desk.cases.replies import build_reply
+from repairs_desk.cases.approvals import decline_reason
 from repairs_desk.cases.repairs_service import APP_NAME, handle_message
 from repairs_desk.cases.repairs_workflow import repairs_workflow
-from repairs_desk.storage.database import DATABASE_FILE, cases_for_tenant, connect, create_tables, change_status, add_note, get_history
+from repairs_desk.cases.replies import build_reply
+from repairs_desk.storage.database import (
+    DATABASE_FILE,
+    add_note,
+    cases_for_tenant,
+    change_status,
+    connect,
+    create_tables,
+    get_history,
+)
 from repairs_desk.utils.times import local_time
-from repairs_desk.cases.approvals import decline_reason
+
 
 def get_my_cases(tool_context: ToolContext) -> dict:
     """List the tenant's own repair cases, newest first.
@@ -53,7 +62,7 @@ async def report_problem(description: str, tool_context: ToolContext) -> dict:
     Returns:
         A dict with a "status" of "success" and the "reply" to give the
         tenant word for word, or "invalid" and the "reason".
-    """    
+    """
     cleaned_description = description.strip()
     if not cleaned_description:
         return {"status": "invalid", "reason": "Ask the tenant what the problem is."}

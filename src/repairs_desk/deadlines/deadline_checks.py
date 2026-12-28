@@ -1,6 +1,7 @@
 from datetime import date
-from repairs_desk.storage.database import add_reminder, due_cases
 from textwrap import shorten
+
+from repairs_desk.storage.database import add_reminder, due_cases
 from repairs_desk.utils.config import config as app_config
 
 KIND_TEXT = {"overdue": "OVERDUE", "due_today": "due today", "due_soon": "due soon"}

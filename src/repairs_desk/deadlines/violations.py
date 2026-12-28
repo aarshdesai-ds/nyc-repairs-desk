@@ -1,6 +1,6 @@
-from pathlib import Path
 import json
 from datetime import date, timedelta
+from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parents[3]
 VIOLATIONS_FILE = PROJECT_DIR / "data" / "violations_sample.json"
@@ -95,7 +95,7 @@ def deadlines(category, issued_on):
         "success", with "correct_by" and "certify_by" as dates;
         "act_now" if the repair can't wait; or
         "manual_review" if there is no fixed rule for the category.
-    """    
+    """
     if category in ACT_NOW:
         return {"status": "act_now"}
     elif category not in DEADLINE_DAYS:
@@ -142,7 +142,7 @@ def compare_with_city(violations):
             continue
         original_correct_by_date = to_date(violation['originalcorrectbydate'])
         original_certify_by_date = to_date(violation['originalcertifybydate'])
-        
+
         if (result['correct_by'] == original_correct_by_date) and (result['certify_by'] == original_certify_by_date):
             matched += 1
         else:

@@ -1,8 +1,9 @@
-from pathlib import Path
-import sqlite3
-from repairs_desk.cases.statuses import can_move
-from datetime import datetime, timezone, timedelta
 import os
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from repairs_desk.cases.statuses import can_move
 
 PROJECT_DIR = Path(__file__).resolve().parents[3]
 DATABASE_FILE = Path(os.environ.get("REPAIRS_DATABASE", PROJECT_DIR / "data" / "repairs.db"))
@@ -226,7 +227,7 @@ def change_status(connection, case_id, new_status, reason):
         return {"status": "not_allowed", "current_status": old_status}
     if old_status == "new" and new_status == "approved" and relevant_case['urgency']!= "IMMEDIATE EMERGENCY":
         return {"status": "approval_required"}
-    
+
     now_utc = utc_now()
     with connection:
         cursor = connection.execute(

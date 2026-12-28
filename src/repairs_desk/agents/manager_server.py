@@ -4,14 +4,25 @@ It can list cases and move them forward, but it can never approve one.
 Approval only happens through the manager's buttons.
 """
 
-from contextlib import closing
 import argparse
-from mcp.server.mcpserver import MCPServer
-from datetime import datetime, date
+from contextlib import closing
+from datetime import date, datetime
 
-from repairs_desk.utils.times import NEW_YORK, local_time
-from repairs_desk.storage.database import DATABASE_FILE, connect, create_tables, find_cases, due_cases, get_case, get_history, get_notes, change_status
+from mcp.server.mcpserver import MCPServer
+
 from repairs_desk.cases.statuses import ALLOWED_MOVES
+from repairs_desk.storage.database import (
+    DATABASE_FILE,
+    change_status,
+    connect,
+    create_tables,
+    due_cases,
+    find_cases,
+    get_case,
+    get_history,
+    get_notes,
+)
+from repairs_desk.utils.times import NEW_YORK, local_time
 
 mcp = MCPServer(
     name="repairs-manager",
@@ -178,7 +189,7 @@ def cancel_visit(case_id: int, reason: str) -> dict:
         if case['status'] != "scheduled":
             return {"status": "not_allowed", "current_status": case["status"], "reason": "This case has no booked visit."}
         return change_status(connection, case_id, "approved", f"visit cancelled: {cleaned_reason}")
-    
+
 @mcp.tool()
 def mark_fixed(case_id: int, work_done: str) -> dict:
     """Record that a scheduled repair has been done.

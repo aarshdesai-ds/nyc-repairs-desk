@@ -1,7 +1,7 @@
+import asyncio
 import logging
 from contextlib import closing
 from pathlib import Path
-import asyncio
 
 from dotenv import load_dotenv
 
@@ -10,10 +10,10 @@ load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-from repairs_desk.storage.database import DATABASE_FILE, cases_for_message, connect, create_tables
 from repairs_desk.cases.intake_cases import save_cases, start_case
 from repairs_desk.cases.repairs_workflow import repairs_workflow
 from repairs_desk.cases.replies import build_reply
+from repairs_desk.storage.database import DATABASE_FILE, cases_for_message, connect, create_tables
 
 APP_NAME = "repairs_desk"
 logger = logging.getLogger(__name__)

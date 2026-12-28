@@ -3,9 +3,10 @@ from contextlib import closing
 from google.adk import Workflow
 from google.adk.agents.context import Context
 
-from repairs_desk.storage.database import DATABASE_FILE, connect, create_tables
 from repairs_desk.agents.intake_agent import CATALOG, intake_agent
 from repairs_desk.cases.intake_cases import plan_cases, save_cases
+from repairs_desk.storage.database import DATABASE_FILE, connect, create_tables
+
 
 def record_cases(ctx: Context, node_input: dict):
     """Save the cases found in one tenant message.

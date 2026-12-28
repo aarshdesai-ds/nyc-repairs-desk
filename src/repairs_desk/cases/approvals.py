@@ -70,4 +70,3 @@ def decline_reason(history):
     if not last_reason.startswith(DECLINED):
         return ""
     return last_reason.split(": ", 1)[1]
-    

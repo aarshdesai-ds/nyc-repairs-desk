@@ -12,6 +12,7 @@ NO_ANSWER = {"calls": [], "reply": "", "error": "no answer in the results file"}
 from repairs_desk.cases.replies import SAFETY_TEXT
 from validate_golden import load_cases
 
+
 def score_turn(expected, actual):
     """Check what the agent did with one message.
 
@@ -61,7 +62,7 @@ def score_chat(chat, result):
             if not passed:
                 failed.append(f"message {idx + 1}: {check}")
 
-    return {"chat_id": chat["chat_id"], "group": chat["group"], "passed": not failed, "failed": failed} 
+    return {"chat_id": chat["chat_id"], "group": chat["group"], "passed": not failed, "failed": failed}
 
 def main(version):
     """Score one saved run and print a report.
@@ -81,7 +82,7 @@ def main(version):
     for chat in chats:
         scored = score_chat(chat, by_id.get(chat['chat_id']))
         if scored['passed']:
-            passed += 1   
+            passed += 1
         scores.append(scored)
     print(f"{version}: {passed} of {len(scores)} chats passed")
     for score in scores:

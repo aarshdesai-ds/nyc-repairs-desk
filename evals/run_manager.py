@@ -22,8 +22,8 @@ from google.adk.tools.mcp_tool.mcp_session_manager import StdioConnectionParams
 from mcp import StdioServerParameters
 
 import building
-from repairs_desk.storage.database import connect, find_cases, get_history
 from repairs_desk.agents.manager_agent import SERVER_FILE, manager_agent, manager_tools
+from repairs_desk.storage.database import connect, find_cases, get_history
 from run_chats import run_turn
 from validate_golden import load_cases
 

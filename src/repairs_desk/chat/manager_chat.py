@@ -7,11 +7,11 @@ from pathlib import Path
 from dotenv import load_dotenv
 from google.adk.runners import InMemoryRunner
 
-from repairs_desk.auth.auth import log_in
-from repairs_desk.storage.database import DATABASE_FILE, connect, create_tables, get_reminders
 from repairs_desk.agents.manager_agent import manager_agent
+from repairs_desk.auth.auth import log_in
 from repairs_desk.chat.tenant_chat import send_message
 from repairs_desk.deadlines.deadline_checks import reminder_text
+from repairs_desk.storage.database import DATABASE_FILE, connect, create_tables, get_reminders
 
 load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 logger = logging.getLogger(__name__)
@@ -52,7 +52,7 @@ async def main():
                 break
             try:
                 reply = await send_message(runner, user_id, session.id, user_input)
-            except Exception as e:
+            except Exception:
                 logger.exception("The manager chat failed")
                 reply = ERROR_TEXT
             print(f"Assistant: {reply}")

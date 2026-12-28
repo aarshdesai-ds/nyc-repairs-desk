@@ -1,7 +1,14 @@
 import json
-from sample_complaints import PILOT_FILE, COMPLAINTS_FILE, load_complaints, problem_type, EXCLUDED_TYPES
 import sys
 from collections import Counter
+
+from sample_complaints import (
+    COMPLAINTS_FILE,
+    EXCLUDED_TYPES,
+    PILOT_FILE,
+    load_complaints,
+    problem_type,
+)
 
 ISSUE_FIELDS = {"major_category", "minor_category", "problem_code", "urgency"}
 CASE_FIELDS = {"case_id", "group", "split", "message", "issues", "needs_details", "special", "source", "source_complaint_id", "notes"}
@@ -54,7 +61,7 @@ def known_types(rows):
         A dict of problem type to the set of urgencies seen for it. Each
         key is a (major_category, minor_category, problem_code) tuple.
         Most types have one urgency, but a few have more.
-    """    
+    """
     types = {}
     for problem in rows:
         if problem_type(problem) not in types:
@@ -109,7 +116,7 @@ def check_case(case, types):
     if case['source'] not in SOURCES:
         messages.append(f"unknown source: {case['source']}")
     for issue in case['issues']:
-        message = check_issue(issue, types) 
+        message = check_issue(issue, types)
         if message is not None:
             messages.append(message)
     return messages
@@ -220,4 +227,3 @@ if __name__ == "__main__":
     else:
         cases_file = PILOT_FILE
     main(cases_file)
-    

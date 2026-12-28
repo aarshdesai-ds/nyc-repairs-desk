@@ -6,9 +6,11 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR))
 
 import asyncio
+
 from dotenv import load_dotenv
-from repairs_desk.utils.config import config as app_config
 from google.adk.runners import InMemoryRunner
+
+from repairs_desk.utils.config import config as app_config
 from validate_golden import load_cases
 
 LABELS_FILE = PROJECT_DIR / "evals" / "judge_labels.jsonl"
@@ -20,6 +22,7 @@ RESULTS_DIR = PROJECT_DIR / "evals" / "results"
 from google.adk.agents import LlmAgent
 from google.genai import types
 from pydantic import BaseModel, Field
+
 
 class Verdict(BaseModel):
     reason: str = Field(... , description = "One short sentence, quoting the words that decided it.")
@@ -98,7 +101,7 @@ async def check_judge():
         if verdict['error']:
             print(f"The judge failed on {row['reply_id']}, so there is no score.")
             print(f"  {verdict['error']}")
-            return 
+            return
         if verdict['label'] == row['label']:
             agreed += 1
             continue

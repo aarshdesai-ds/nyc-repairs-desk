@@ -4,9 +4,10 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR))
 
-from repairs_desk.cases.problem_types import label, CATALOG_FILE, load_catalog
-from validate_golden import load_cases
+from repairs_desk.cases.problem_types import CATALOG_FILE, label, load_catalog
 from sample_complaints import PILOT_FILE
+from validate_golden import load_cases
+
 RESULTS_DIR = PROJECT_DIR / "evals" / "results"
 
 def has_emergency(labels, special, catalog):

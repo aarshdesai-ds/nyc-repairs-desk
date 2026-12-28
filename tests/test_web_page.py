@@ -6,8 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from repairs_desk.api import app as api
-from repairs_desk.cases import statuses
 from repairs_desk.api import web_page
+from repairs_desk.cases import statuses
 from repairs_desk.cases.approvals import WAITING
 from repairs_desk.deadlines.deadline_checks import KIND_TEXT
 

@@ -13,13 +13,12 @@ sys.path.insert(0, str(PROJECT_DIR))
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-from repairs_desk.cases import repairs_service
-from repairs_desk.cases import repairs_workflow
 from repairs_desk.agents import tenant_tools
-from repairs_desk.cases.approvals import decline_case
-from repairs_desk.auth.auth import create_user
-from repairs_desk.storage.database import change_status, connect, create_case, create_tables
 from repairs_desk.agents.tenant_agent import tenant_agent
+from repairs_desk.auth.auth import create_user
+from repairs_desk.cases import repairs_service, repairs_workflow
+from repairs_desk.cases.approvals import decline_case
+from repairs_desk.storage.database import change_status, connect, create_case, create_tables
 from validate_golden import load_cases
 
 APP_NAME = "tenant_eval"
@@ -48,7 +47,7 @@ async def run_turn(runner, user_id, session_id, message):
         async for event in runner.run_async(user_id = user_id, session_id = session_id, new_message = content):
             for call in event.get_function_calls():
                 calls.append({"name": call.name, "args": dict(call.args or {})})
-            
+
             if event.is_final_response() and event.content and event.content.parts:
                 result = "".join(part.text for part in event.content.parts if part.text)
                 if result.strip():

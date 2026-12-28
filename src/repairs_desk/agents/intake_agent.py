@@ -1,10 +1,12 @@
 
 from typing import Literal
-from pydantic import BaseModel, Field
+
 from google.adk.agents import LlmAgent
 from google.genai import types
-from repairs_desk.utils.config import config as app_config
+from pydantic import BaseModel, Field
+
 from repairs_desk.cases.problem_types import CATALOG_FILE, load_catalog
+from repairs_desk.utils.config import config as app_config
 
 RULES = """You sort repair messages from tenants in New York City apartments.
 Read one message and return the problems it describes.
@@ -91,7 +93,7 @@ intake_agent = LlmAgent(
     output_schema = IntakeResult,
     output_key = "intake",
     generate_content_config = types.GenerateContentConfig(
-        temperature = app_config["llm"]["temperature"], 
+        temperature = app_config["llm"]["temperature"],
         max_output_tokens = app_config["llm"]["max_output_tokens"]
     )
 )

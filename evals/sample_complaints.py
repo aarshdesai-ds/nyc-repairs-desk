@@ -1,6 +1,6 @@
 import json
-from pathlib import Path
 import random
+from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 
@@ -66,7 +66,7 @@ def problem_type(problem):
     Returns:
         A tuple of (major_category, minor_category, problem_code), e.g.
         ("PLUMBING", "TOILET", "NO WATER").
-    """    
+    """
     return (problem['major_category'], problem['minor_category'], problem['problem_code'])
 
 def is_eligible(problems):
@@ -102,7 +102,7 @@ def case_group(problems):
         "several": two or three problems, all of different types.
         None: anything else, such as more than three problems or the
             same type reported twice.
-    """    
+    """
     if len(problems) == 1 and problems[0]['type'] == "IMMEDIATE EMERGENCY":
         return "emergency"
     elif len(problems) == 1:
