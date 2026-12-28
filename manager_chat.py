@@ -8,9 +8,10 @@ from dotenv import load_dotenv
 from google.adk.runners import InMemoryRunner
 
 from auth import log_in
-from database import DATABASE_FILE, connect, create_tables
+from database import DATABASE_FILE, connect, create_tables, get_reminders
 from manager_agent import manager_agent
 from tenant_chat import send_message
+from deadline_checks import reminder_text
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 logger = logging.getLogger(__name__)
@@ -36,6 +37,12 @@ async def main():
     user_id = str(user['user_id'])
     session = await runner.session_service.create_session(user_id = user_id, app_name = APP_NAME)
     print("Hi! Ask me about your repair cases, or type quit to leave.")
+    with closing(connect(DATABASE_FILE)) as connection:
+        reminders = get_reminders(connection)
+        if reminders:
+            print("Deadlines that need your attention:")
+            for reminder in reminders:
+                print(reminder_text(reminder))
     try:
         while True:
             user_input = input("You: ").strip()

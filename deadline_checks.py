@@ -1,6 +1,8 @@
 from datetime import date
 from database import add_reminder, due_cases
+from textwrap import shorten
 
+KIND_TEXT = {"overdue": "OVERDUE", "due_today": "due today", "due_soon": "due soon"}
 REMIND_DAYS = 3
 
 def reminder_kind(next_deadline: str, today: date):
@@ -44,3 +46,17 @@ def check_deadlines(connection, today):
         if result['status'] == "success":
             new_reminders.append({"case_id": case["case_id"], "apartment": case["apartment"], "description": case["description"], "kind": kind, "deadline": case["next_deadline"],})
     return new_reminders
+
+def reminder_text(reminder):
+    """Turn a reminder into one line for the manager.
+
+    Args:
+        reminder: One dict from get_reminders.
+
+    Returns:
+        A line of text, with a long description cut short.
+    """
+    task = "certify the repair" if reminder['status'] == "fixed" else "repair"
+    apartment = reminder.get("apartment", "") or "unknown"
+    description = shorten(reminder['description'], 60, placeholder= "...")
+    return f"- Case {reminder['case_id']} (apartment {apartment}): {task} {KIND_TEXT[reminder['kind']]}, deadline {reminder['deadline']}. {description}"
