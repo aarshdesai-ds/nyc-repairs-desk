@@ -13,7 +13,7 @@ load_dotenv(PROJECT_DIR / ".env")
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-from intake_agent import intake_agent
+from repairs_desk.agents.intake_agent import intake_agent
 
 APP_NAME = "intake_eval"
 USER_ID = "eval"

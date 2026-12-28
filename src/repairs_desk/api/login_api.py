@@ -15,8 +15,8 @@ from threading import Lock
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from auth import MAX_PASSWORD_LENGTH, SESSION_HOURS, clean_email, log_in, log_out, user_for_token
-from database import DATABASE_FILE, connect, create_tables
+from repairs_desk.auth.auth import MAX_PASSWORD_LENGTH, SESSION_HOURS, clean_email, log_in, log_out, user_for_token
+from repairs_desk.storage.database import DATABASE_FILE, connect, create_tables
 
 COOKIE = "repairs_session"
 COOKIE_SETTINGS = {"httponly": True, "secure": True, "samesite": "strict", "path": "/"}

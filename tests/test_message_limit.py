@@ -2,8 +2,8 @@
 
 import pytest
 
-import message_limit
-from message_limit import MAX_MESSAGES, WINDOW_SECONDS, allow_message
+from repairs_desk.api import message_limit
+from repairs_desk.api.message_limit import MAX_MESSAGES, WINDOW_SECONDS, allow_message
 
 
 @pytest.fixture(autouse=True)

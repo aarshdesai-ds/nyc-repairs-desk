@@ -13,13 +13,13 @@ sys.path.insert(0, str(PROJECT_DIR))
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-import repairs_service
-import repairs_workflow
-import tenant_tools
-from approvals import decline_case
-from auth import create_user
-from database import change_status, connect, create_case, create_tables
-from tenant_agent import tenant_agent
+from repairs_desk.cases import repairs_service
+from repairs_desk.cases import repairs_workflow
+from repairs_desk.agents import tenant_tools
+from repairs_desk.cases.approvals import decline_case
+from repairs_desk.auth.auth import create_user
+from repairs_desk.storage.database import change_status, connect, create_case, create_tables
+from repairs_desk.agents.tenant_agent import tenant_agent
 from validate_golden import load_cases
 
 APP_NAME = "tenant_eval"

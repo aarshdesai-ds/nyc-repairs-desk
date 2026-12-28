@@ -2,6 +2,8 @@
 # can't be sent by accident, because it isn't on this list.
 *
 !*.py
+!pyproject.toml
+!src
 !requirements.txt
 !web
 !data

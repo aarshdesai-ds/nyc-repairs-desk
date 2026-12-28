@@ -2,7 +2,7 @@ from pathlib import Path
 import json
 from datetime import date, timedelta
 
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parents[3]
 VIOLATIONS_FILE = PROJECT_DIR / "data" / "violations_sample.json"
 ORDER_CATEGORIES = {
     "664": "heat_hot_water",

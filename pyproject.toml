@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "repairs_desk"
+version = "0.1.0"
+description = "A repairs desk for a small New York City building: tenant chat, intake, manager approvals and legal deadlines, built with Google ADK"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi",
+    "google-adk",
+    "google-genai",
+    "mcp",
+    "pydantic",
+    "python-dotenv",
+    "tzdata",
+    "uvicorn",
+]
+
+[project.optional-dependencies]
+dev = [
+    "httpx",
+    "pytest",
+    "ruff",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "llm: calls the Gemini API (needs GOOGLE_API_KEY, costs money). Skip with: pytest -m \"not llm\"",
+]

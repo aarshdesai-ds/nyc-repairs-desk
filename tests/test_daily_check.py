@@ -7,8 +7,8 @@ from datetime import date, datetime, timezone
 
 import pytest
 
-import daily_check
-import database
+from repairs_desk.deadlines import daily_check
+from repairs_desk.storage import database
 
 
 @pytest.fixture

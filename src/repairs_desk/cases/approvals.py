@@ -1,4 +1,4 @@
-from database import change_status, get_case
+from repairs_desk.storage.database import change_status, get_case
 
 WAITING = {"awaiting_approval", "needs_review"}
 DECLINED = "declined by manager "

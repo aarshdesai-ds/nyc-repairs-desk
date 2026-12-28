@@ -2,8 +2,8 @@
 
 Run this file to create an account:
 
-    python auth.py              a manager
-    python auth.py tenant 3B    a tenant in apartment 3B
+    python -m repairs_desk.auth.auth              a manager
+    python -m repairs_desk.auth.auth tenant 3B    a tenant in apartment 3B
 """
 
 import getpass
@@ -14,7 +14,7 @@ import sys
 from contextlib import closing
 from datetime import datetime, timedelta
 
-from database import DATABASE_FILE, connect, create_tables, utc_now
+from repairs_desk.storage.database import DATABASE_FILE, connect, create_tables, utc_now
 
 SALT_BYTES = 16
 SCRYPT_SETTINGS = {"n": 2**14, "r": 8, "p": 5}

@@ -14,13 +14,13 @@ from google.adk import Workflow
 from google.adk.models import BaseLlm, LlmResponse
 from google.genai import types
 
-import database
-import repairs_workflow
+from repairs_desk.storage import database
+from repairs_desk.cases import repairs_workflow
 
 _real_load_dotenv = dotenv.load_dotenv
 dotenv.load_dotenv = lambda *args, **kwargs: False
 try:
-    import repairs_service
+    from repairs_desk.cases import repairs_service
 finally:
     dotenv.load_dotenv = _real_load_dotenv
 

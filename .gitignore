@@ -4,3 +4,5 @@ __pycache__/
 .adk/
 .pytest_cache/
 logs/
+*.pyc
+*.egg-info/

@@ -1,5 +1,5 @@
 from datetime import date
-from database import add_reminder, due_cases
+from repairs_desk.storage.database import add_reminder, due_cases
 from textwrap import shorten
 
 KIND_TEXT = {"overdue": "OVERDUE", "due_today": "due today", "due_soon": "due soon"}

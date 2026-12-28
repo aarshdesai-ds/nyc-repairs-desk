@@ -2,8 +2,8 @@
 
 import pytest
 
-import replies
-from statuses import ALLOWED_MOVES
+from repairs_desk.cases import replies
+from repairs_desk.cases.statuses import ALLOWED_MOVES
 
 
 def case(case_id=1, status="awaiting_approval", urgency="NON EMERGENCY", problem_code="MICE"):

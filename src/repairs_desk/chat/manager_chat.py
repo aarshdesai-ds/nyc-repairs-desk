@@ -7,13 +7,13 @@ from pathlib import Path
 from dotenv import load_dotenv
 from google.adk.runners import InMemoryRunner
 
-from auth import log_in
-from database import DATABASE_FILE, connect, create_tables, get_reminders
-from manager_agent import manager_agent
-from tenant_chat import send_message
-from deadline_checks import reminder_text
+from repairs_desk.auth.auth import log_in
+from repairs_desk.storage.database import DATABASE_FILE, connect, create_tables, get_reminders
+from repairs_desk.agents.manager_agent import manager_agent
+from repairs_desk.chat.tenant_chat import send_message
+from repairs_desk.deadlines.deadline_checks import reminder_text
 
-load_dotenv(Path(__file__).resolve().parent / ".env")
+load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 logger = logging.getLogger(__name__)
 
 APP_NAME = "manager_chat"

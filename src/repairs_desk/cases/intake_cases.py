@@ -1,4 +1,4 @@
-from database import get_case, create_case, change_status
+from repairs_desk.storage.database import get_case, create_case, change_status
 
 # These name equipment, not danger, so they are ignored.
 SAFE_PHRASES = ("smoke detector", "smoke alarm", "carbon monoxide detector", "fire escape")

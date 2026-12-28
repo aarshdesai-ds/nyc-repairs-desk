@@ -9,7 +9,7 @@ RESULTS_DIR = PROJECT_DIR / "evals" / "results"
 NO_ANSWER = {"calls": [], "reply": "", "error": "no answer in the results file"}
 
 
-from replies import SAFETY_TEXT
+from repairs_desk.cases.replies import SAFETY_TEXT
 from validate_golden import load_cases
 
 def score_turn(expected, actual):

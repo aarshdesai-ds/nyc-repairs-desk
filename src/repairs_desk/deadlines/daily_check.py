@@ -4,8 +4,8 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 import asyncio
 
-from database import DATABASE_FILE, PROJECT_DIR, connect, create_tables
-from deadline_checks import check_deadlines
+from repairs_desk.storage.database import DATABASE_FILE, PROJECT_DIR, connect, create_tables
+from repairs_desk.deadlines.deadline_checks import check_deadlines
 
 NEW_YORK = ZoneInfo("America/New_York")
 logger = logging.getLogger(__name__)

@@ -4,9 +4,9 @@ from contextlib import closing
 
 import pytest
 
-import approvals
-import database
-from statuses import ALLOWED_MOVES
+from repairs_desk.cases import approvals
+from repairs_desk.storage import database
+from repairs_desk.cases.statuses import ALLOWED_MOVES
 
 # How to reach each status from "new".
 PATHS = {

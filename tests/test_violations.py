@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-import violations
+from repairs_desk.deadlines import violations
 
 ISSUED = date(2026, 11, 10)
 

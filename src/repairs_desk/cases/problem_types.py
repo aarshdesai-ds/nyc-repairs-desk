@@ -6,7 +6,7 @@ Run this file to rebuild data/problem_types.json from the city's data.
 import json
 from pathlib import Path
 
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parents[3]
 COMPLAINTS_FILE = PROJECT_DIR / "data" / "complaints_sample.json"
 CATALOG_FILE = PROJECT_DIR / "data" / "problem_types.json"
 

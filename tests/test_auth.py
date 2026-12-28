@@ -8,8 +8,8 @@ import sqlite3
 
 import pytest
 
-import auth
-import database
+from repairs_desk.auth import auth
+from repairs_desk.storage import database
 
 PASSWORD = "correct horse battery"
 OTHER = "another long password"

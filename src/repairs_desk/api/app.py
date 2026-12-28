@@ -2,20 +2,20 @@ import logging
 import time
 import asyncio
 from contextlib import asynccontextmanager, closing
-from daily_check import check_every_hour
+from repairs_desk.deadlines.daily_check import check_every_hour
 from fastapi import Depends, FastAPI, HTTPException
 from google.adk.runners import InMemoryRunner
 from pydantic import BaseModel, Field
 
-from approvals import approve_case, decline_case
-from database import DATABASE_FILE, connect, create_tables, find_cases, get_case, get_history, get_notes, get_reminders
-from login_api import require_manager, require_tenant, router
-from message_limit import allow_message
-from statuses import ALLOWED_MOVES
-from tenant_agent import tenant_agent
-from tenant_chat import APP_NAME, ERROR_TEXT, send_message
-from times import local_time
-from web_page import page_router
+from repairs_desk.cases.approvals import approve_case, decline_case
+from repairs_desk.storage.database import DATABASE_FILE, connect, create_tables, find_cases, get_case, get_history, get_notes, get_reminders
+from repairs_desk.api.login_api import require_manager, require_tenant, router
+from repairs_desk.api.message_limit import allow_message
+from repairs_desk.cases.statuses import ALLOWED_MOVES
+from repairs_desk.agents.tenant_agent import tenant_agent
+from repairs_desk.chat.tenant_chat import APP_NAME, ERROR_TEXT, send_message
+from repairs_desk.utils.times import local_time
+from repairs_desk.api.web_page import page_router
 
 logger = logging.getLogger(__name__)
 runner = InMemoryRunner(agent = tenant_agent, app_name = APP_NAME)

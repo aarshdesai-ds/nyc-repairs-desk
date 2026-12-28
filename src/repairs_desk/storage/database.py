@@ -1,10 +1,10 @@
 from pathlib import Path
 import sqlite3
-from statuses import can_move
+from repairs_desk.cases.statuses import can_move
 from datetime import datetime, timezone, timedelta
 import os
 
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parents[3]
 DATABASE_FILE = Path(os.environ.get("REPAIRS_DATABASE", PROJECT_DIR / "data" / "repairs.db"))
 
 SCHEMA = """

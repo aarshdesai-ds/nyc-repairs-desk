@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-import problem_types as pt
+from repairs_desk.cases import problem_types as pt
 
 
 def row(major="PLUMBING", minor="TOILET", code="NO WATER", urgency="EMERGENCY"):

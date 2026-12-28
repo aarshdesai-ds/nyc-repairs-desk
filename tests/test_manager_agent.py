@@ -3,8 +3,8 @@ its tools. No model is used."""
 
 import asyncio
 
-import manager_agent
-import manager_server
+from repairs_desk.agents import manager_agent
+from repairs_desk.agents import manager_server
 
 
 def test_the_agent_gets_every_tool_the_server_has():

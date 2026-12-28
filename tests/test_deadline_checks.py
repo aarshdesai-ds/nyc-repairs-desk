@@ -6,8 +6,8 @@ from datetime import date
 
 import pytest
 
-import database
-from deadline_checks import check_deadlines, reminder_kind
+from repairs_desk.storage import database
+from repairs_desk.deadlines.deadline_checks import check_deadlines, reminder_kind
 
 
 @pytest.mark.parametrize("today, deadline, kind", [

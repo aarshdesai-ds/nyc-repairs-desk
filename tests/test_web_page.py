@@ -5,11 +5,11 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-import api
-import statuses
-import web_page
-from approvals import WAITING
-from deadline_checks import KIND_TEXT
+from repairs_desk.api import app as api
+from repairs_desk.cases import statuses
+from repairs_desk.api import web_page
+from repairs_desk.cases.approvals import WAITING
+from repairs_desk.deadlines.deadline_checks import KIND_TEXT
 
 SCRIPT = (web_page.WEB_DIR / "app.js").read_text(encoding="utf-8")
 PAGE = (web_page.WEB_DIR / "index.html").read_text(encoding="utf-8")

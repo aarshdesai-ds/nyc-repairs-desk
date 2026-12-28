@@ -6,9 +6,9 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-import auth
-import database
-import manager_server
+from repairs_desk.auth import auth
+from repairs_desk.storage import database
+from repairs_desk.agents import manager_server
 
 TODAY = date(2027, 1, 15)
 SUMMARY = {"case_id", "apartment", "source", "problem", "urgency", "status",

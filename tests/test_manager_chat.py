@@ -8,14 +8,14 @@ from datetime import date
 import dotenv
 import pytest
 
-import auth
-import database
-from deadline_checks import check_deadlines, reminder_text
+from repairs_desk.auth import auth
+from repairs_desk.storage import database
+from repairs_desk.deadlines.deadline_checks import check_deadlines, reminder_text
 
 _real_load_dotenv = dotenv.load_dotenv
 dotenv.load_dotenv = lambda *args, **kwargs: False
 try:
-    import manager_chat
+    from repairs_desk.chat import manager_chat
 finally:
     dotenv.load_dotenv = _real_load_dotenv
 

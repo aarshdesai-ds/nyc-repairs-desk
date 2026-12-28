@@ -15,7 +15,7 @@ from google.adk.models import BaseLlm, LlmResponse
 from google.genai import types
 
 import score_chats
-from replies import SAFETY_TEXT
+from repairs_desk.cases.replies import SAFETY_TEXT
 
 _real_load_dotenv = dotenv.load_dotenv
 dotenv.load_dotenv = lambda *args, **kwargs: False

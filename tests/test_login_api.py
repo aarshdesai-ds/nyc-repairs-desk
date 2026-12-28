@@ -6,9 +6,9 @@ import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
-import auth
-import database
-import login_api
+from repairs_desk.auth import auth
+from repairs_desk.storage import database
+from repairs_desk.api import login_api
 
 PASSWORD = "correct horse battery"
 

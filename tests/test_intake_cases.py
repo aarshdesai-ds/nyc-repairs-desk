@@ -2,8 +2,8 @@
 
 import pytest
 
-import database
-import intake_cases as ic
+from repairs_desk.storage import database
+from repairs_desk.cases import intake_cases as ic
 
 MICE, LEAK, SCALD = "PESTS | MICE | SEEN", "WATER | LEAK | SLOW", "WATER | HOT | SCALDING"
 CATALOG = {MICE: "NON EMERGENCY", LEAK: "EMERGENCY", SCALD: "IMMEDIATE EMERGENCY"}

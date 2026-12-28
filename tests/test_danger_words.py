@@ -2,7 +2,7 @@
 
 import pytest
 
-from intake_cases import mentions_danger, plan_cases
+from repairs_desk.cases.intake_cases import mentions_danger, plan_cases
 
 
 @pytest.mark.parametrize("text", [

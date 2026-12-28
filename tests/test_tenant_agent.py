@@ -13,17 +13,17 @@ from google.adk.models import BaseLlm, LlmResponse
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-import approvals
-import auth
-import database
+from repairs_desk.cases import approvals
+from repairs_desk.auth import auth
+from repairs_desk.storage import database
 
 _real_load_dotenv = dotenv.load_dotenv
 dotenv.load_dotenv = lambda *args, **kwargs: False
 try:
-    import repairs_service
-    import repairs_workflow
-    import tenant_chat
-    import tenant_tools
+    from repairs_desk.cases import repairs_service
+    from repairs_desk.cases import repairs_workflow
+    from repairs_desk.chat import tenant_chat
+    from repairs_desk.agents import tenant_tools
 finally:
     dotenv.load_dotenv = _real_load_dotenv
 

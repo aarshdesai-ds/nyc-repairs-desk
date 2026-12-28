@@ -12,7 +12,7 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR))
 
-from database import change_status, connect, create_case, create_tables
+from repairs_desk.storage.database import change_status, connect, create_case, create_tables
 
 TODAY = "2027-01-11"
 REPORTED_AT = "2027-01-08T15:00:00+00:00"

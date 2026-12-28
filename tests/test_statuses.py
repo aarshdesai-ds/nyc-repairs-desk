@@ -2,7 +2,7 @@
 
 import pytest
 
-from statuses import ALLOWED_MOVES, can_move
+from repairs_desk.cases.statuses import ALLOWED_MOVES, can_move
 
 EXPECTED_MOVES = {
     ("new", "needs_details"), ("new", "needs_review"), ("new", "awaiting_approval"),

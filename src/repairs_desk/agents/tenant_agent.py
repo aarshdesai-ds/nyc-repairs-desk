@@ -1,6 +1,6 @@
 from google.adk.agents import LlmAgent
 from google.genai import types
-from tenant_tools import get_my_cases, report_problem, add_details
+from repairs_desk.agents.tenant_tools import get_my_cases, report_problem, add_details
 
 TENANT_RULES = """You help tenants of a New York City landlord with repairs.
 You can show them their own cases, report new problems and add details to a case.

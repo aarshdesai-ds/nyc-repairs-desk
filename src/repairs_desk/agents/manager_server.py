@@ -9,9 +9,9 @@ import argparse
 from mcp.server.mcpserver import MCPServer
 from datetime import datetime, date
 
-from times import NEW_YORK, local_time
-from database import DATABASE_FILE, connect, create_tables, find_cases, due_cases, get_case, get_history, get_notes, change_status
-from statuses import ALLOWED_MOVES
+from repairs_desk.utils.times import NEW_YORK, local_time
+from repairs_desk.storage.database import DATABASE_FILE, connect, create_tables, find_cases, due_cases, get_case, get_history, get_notes, change_status
+from repairs_desk.cases.statuses import ALLOWED_MOVES
 
 mcp = MCPServer(
     name="repairs-manager",

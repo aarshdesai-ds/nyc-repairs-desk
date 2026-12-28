@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-import intake_agent as intake
+from repairs_desk.agents import intake_agent as intake
 
 REAL_PILOT = Path(__file__).resolve().parent.parent / "evals" / "pilot.jsonl"
 GOOD = {"problems": [], "needs_details": False, "special": "none"}

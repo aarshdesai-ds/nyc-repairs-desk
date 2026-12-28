@@ -12,7 +12,7 @@ from datetime import date, datetime, timezone
 
 import pytest
 
-import database
+from repairs_desk.storage import database
 
 FIRST_TIME = "2026-12-24T10:00:00+00:00"
 LATER_TIME = "2026-12-24T11:00:00+00:00"
@@ -331,6 +331,6 @@ def test_the_server_can_choose_where_the_database_is(tmp_path, setting):
     if setting:
         expected = tmp_path / setting
         env["REPAIRS_DATABASE"] = str(expected)
-    code = "import database, auth, daily_check; print(database.DATABASE_FILE, auth.DATABASE_FILE, daily_check.DATABASE_FILE, sep='\\n')"
+    code = "from repairs_desk.storage import database; from repairs_desk.auth import auth; from repairs_desk.deadlines import daily_check; print(database.DATABASE_FILE, auth.DATABASE_FILE, daily_check.DATABASE_FILE, sep='\\n')"
     result = subprocess.run([sys.executable, "-B", "-c", code], cwd=database.PROJECT_DIR, env=env, capture_output=True, text=True)
     assert result.stdout.splitlines() == [str(expected)] * 3, result.stderr

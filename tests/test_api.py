@@ -8,12 +8,12 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-import api
-import approvals
-import auth
-import database
-import login_api
-from deadline_checks import check_deadlines
+from repairs_desk.api import app as api
+from repairs_desk.cases import approvals
+from repairs_desk.auth import auth
+from repairs_desk.storage import database
+from repairs_desk.api import login_api
+from repairs_desk.deadlines.deadline_checks import check_deadlines
 
 PASSWORD = "correct horse battery"
 OPEN_TO_ALL = {"/login", "/logout", "/me"}
