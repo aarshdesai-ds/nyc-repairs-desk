@@ -6,9 +6,27 @@ from database import DATABASE_FILE, connect, create_tables, find_cases, get_case
 from login_api import require_manager, router
 from statuses import ALLOWED_MOVES
 from times import local_time
+from approvals import approve_case
 
 app = FastAPI(title="Repairs desk")
 app.include_router(router)
+
+def finish(result):
+    """Turn the result of an approval into an answer for the browser.
+
+    Args:
+        result: The dict from approve_case or decline_case.
+
+    Returns:
+        The same dict if it worked. Otherwise it raises the right error.
+    """
+    if result['status'] == "success":
+        return result
+    elif result['status'] == "not_found":
+        raise HTTPException(status_code=404, detail="There is no such case.")
+    elif result['status'] == "invalid":
+        raise HTTPException(status_code=400, detail=result["reason"])
+    raise HTTPException(status_code=409, detail="This case is no longer waiting. Refresh the page to see what changed.")
 
 @app.get("/cases")
 def list_cases(status: str = "", user: dict = Depends(require_manager)) -> dict:
@@ -40,3 +58,11 @@ def show_case(case_id: int, user: dict = Depends(require_manager)) -> dict:
     for note in notes:
         note['created_at'] = local_time(note['created_at'])
     return {"case": case, "history": history, "notes": notes}
+
+@app.post("/cases/{case_id}/approve")
+def approve(case_id: int, user: dict = Depends(require_manager)) -> dict:
+    """Approve a case that is waiting for the manager."""
+    with closing(connect(DATABASE_FILE)) as connection:
+        create_tables(connection)
+        result = approve_case(connection, case_id, user['user_id'])
+    return finish(result)

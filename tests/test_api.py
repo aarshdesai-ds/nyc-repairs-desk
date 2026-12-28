@@ -98,3 +98,39 @@ def test_a_case_that_does_not_exist(manager):
     response = manager.get("/cases/999")
     assert (response.status_code, response.json()) == (404, {"detail": "There is no such case."})
     assert manager.get("/cases/hello").status_code == 422
+
+
+STALE = {"detail": "This case is no longer waiting. Refresh the page to see what changed."}
+
+
+def test_approving_a_case_works_once_and_records_who(connection, manager):
+    case_id = add_case(connection, "1", "awaiting_approval")
+    response = manager.post(f"/cases/{case_id}/approve")
+    assert (response.status_code, response.json()) == (
+        200, {"status": "success", "old_status": "awaiting_approval", "new_status": "approved"})
+    again = manager.post(f"/cases/{case_id}/approve")
+    assert (again.status_code, again.json()) == (409, STALE)
+    assert [h["reason"] for h in database.get_history(connection, case_id)][-1] == "approved by manager 1"
+    assert len(database.get_history(connection, case_id)) == 3
+
+
+def test_an_old_page_cannot_undo_a_booked_visit(connection, manager):
+    case_id = add_case(connection, "1", "awaiting_approval", "approved", "scheduled")
+    assert manager.post(f"/cases/{case_id}/approve").status_code == 409
+    assert database.get_case(connection, case_id)["status"] == "scheduled"
+
+
+def test_opening_the_approve_address_changes_nothing(connection, manager):
+    case_id = add_case(connection, "1", "awaiting_approval")
+    assert manager.get(f"/cases/{case_id}/approve").status_code == 405
+    assert database.get_case(connection, case_id)["status"] == "awaiting_approval"
+    assert manager.post("/cases/999/approve").status_code == 404
+
+
+@pytest.mark.parametrize("result, code, detail", [
+    ({"status": "not_found"}, 404, "There is no such case."), ({"status": "invalid", "reason": "Say why."}, 400, "Say why."),
+    ({"status": "not_allowed", "current_status": "closed"}, 409, STALE["detail"]), ({"status": "conflict"}, 409, STALE["detail"])])
+def test_each_problem_gets_its_own_error(result, code, detail):
+    with pytest.raises(api.HTTPException) as error:
+        api.finish(result)
+    assert (error.value.status_code, error.value.detail) == (code, detail)
