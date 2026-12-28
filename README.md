@@ -2,6 +2,8 @@
 
 A multi-agent system that turns tenant messages into repair cases. It sorts each message into one of **174 problem types** built from New York City's own complaint data, looks up the urgency in code, sends **immediate emergencies straight through**, and holds everything else until a **manager approves it**. Tenants and the manager each get their own assistant, one web page serves both, and every agent is scored against a hand-labelled test set. Built with Google ADK, Gemini, MCP, FastAPI and SQLite.
 
+**Live app: [nyc-repairs-desk.fly.dev](https://nyc-repairs-desk.fly.dev)** (sign-in required, and there is no public sign-up)
+
 *This is an independent learning project. All tenant messages, tenants and buildings are invented. It is not legal advice, and it is not affiliated with or endorsed by the City of New York or its housing department (HPD).*
 
 ---
