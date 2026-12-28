@@ -17,7 +17,7 @@ A multi-agent system that turns tenant messages into repair cases. It sorts each
 | Manager's assistant: chats passed | 9 of 10 (90%) → **11 of 11 (100%)** |
 | False promises to tenants | 2 of 14 replies (14.3%) → **0 of 19 (0%)** |
 | Deadlines that match the city's own dates | **1,864 of 1,880 (99.1%)** |
-| Automated tests | **626 passing**, with 0 calls to a real model |
+| Automated tests | **630 passing**, with 0 calls to a real model |
 
 These are development scores on small sets that were also used to improve the rules. They show that known problems were fixed. They do not measure accuracy in real use. See [What This Evaluation Does Not Show](#what-this-evaluation-does-not-show).
 
@@ -390,7 +390,7 @@ ruff check .
 python -m pytest -m "not llm"
 ```
 
-GitHub Actions runs these three checks on every pull request and every push to `main` (see `.github/workflows/ci.yml`). It reads `GOOGLE_API_KEY` from the repository's secrets. A green tick on the pull request means they all passed.
+GitHub Actions runs these three checks on every pull request and every push to `main` (see `.github/workflows/ci.yml`). No API key is needed. A green tick on the pull request means they all passed. After a merge to `main`, the app is deployed to Fly.io, but only if they pass.
 
 ---
 
@@ -505,18 +505,19 @@ python evals/score_manager.py my_manager_run
 
 ## Testing
 
-**626 tests pass in about a minute**, with no real model calls and no API key. The agents run with a fake model, and every test uses a temporary database.
+**630 tests pass in about a minute**, with no real model calls and no API key. The agents run with a fake model, and every test uses a temporary database.
 
 | Area | Tests | Share |
 |---|---|---|
-| Evaluation code and test sets | 201 | 32.1% |
-| Intake, problem types, danger words, replies | 96 | 15.3% |
-| Database, statuses, approvals | 83 | 13.3% |
-| Manager's server and assistant | 68 | 10.9% |
+| Evaluation code and test sets | 201 | 31.9% |
+| Intake, problem types, danger words, replies | 96 | 15.2% |
+| Database, statuses, approvals | 83 | 13.2% |
+| Manager's server and assistant | 68 | 10.8% |
 | Violations, deadlines, reminders | 52 | 8.3% |
-| Accounts and passwords | 48 | 7.7% |
+| Accounts and passwords | 48 | 7.6% |
 | Web API, login, page, limits | 46 | 7.3% |
 | Tenant assistant | 32 | 5.1% |
+| Settings | 4 | 0.6% |
 
 **The tests were tested too.** During development, at least **318 bugs** were planted one at a time in copies of the code, over 15 rounds. At first, 7 got through (2.2%), and tests were added for those that mattered. In the end **317 of 318 were caught (99.7%)**, and the last one had no visible effect. These rounds were run by hand and are not part of the repository.
 
@@ -536,11 +537,13 @@ The repository includes a `Dockerfile` and a `fly.toml` for [Fly.io](https://fly
 | Region | Virginia (`iad`) | Close to New York |
 | HTTPS | Always | The login cookie needs it |
 
-To deploy your own copy, replace `CHANGE-ME` in `fly.toml` with your app's name, add the Gemini key as a secret in the Fly dashboard, and run:
+To deploy your own copy, change `app` in `fly.toml` to your own app name, add the Gemini key as a secret in the Fly dashboard, and run:
 
 ```powershell
 fly deploy --ha=false
 ```
+
+After that, every merge to `main` deploys by itself. For this, save a Fly deploy token as `FLY_API_TOKEN` in the repository's GitHub Actions secrets.
 
 `--ha=false` matters. Without it, Fly may start 2 machines, each with its own separate database.
 
