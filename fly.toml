@@ -1,4 +1,4 @@
-app = "CHANGE-ME"
+app = "nyc-repairs-desk"
 primary_region = "iad"
 
 [env]
