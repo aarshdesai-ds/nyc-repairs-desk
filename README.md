@@ -91,7 +91,7 @@ The catalog leaves out 3 types (a city survey, a legal matter, and a second labe
 
 ### Violations: the deadline rules
 
-A sample of **2,000 real violation notices**. `violations.py` works out the date to fix each one and the date to certify it, and compares both with the dates the city set.
+A sample of **2,000 real violation notices**. `src/repairs_desk/deadlines/violations.py` works out the date to fix each one and the date to certify it, and compares both with the dates the city set.
 
 | Category | Notices | Share | Days to fix | Extra days to certify | Both dates match |
 |---|---|---|---|---|---|
@@ -138,7 +138,7 @@ The day counts were worked out from the city's published dates, so this check sh
 
 If the model fails, a `needs_review` case is still saved, so no message is lost.
 
-### Case statuses (`statuses.py`)
+### Case statuses (`src/repairs_desk/cases/statuses.py`)
 
 ```
  new ─► needs_details / needs_review / awaiting_approval ─► approved ─► scheduled ─► fixed ─► closed
@@ -239,34 +239,43 @@ nyc-repairs-desk/
 ├── fly.toml                 # One small machine, always on, with a 1 GB volume
 ├── .env                     # Not committed: the Gemini API key
 │
-├── api.py                   # FastAPI app: cases, approvals, reminders, chat
-├── login_api.py             # Login, logout, roles, login attempt limit
-├── web_page.py              # Serves the page with its security headers
+├── pyproject.toml           # Package settings: name, dependencies, pytest and ruff config
+│
+├── src/repairs_desk/        # The installable package: import repairs_desk
+│   ├── api/
+│   │   ├── app.py               # FastAPI app: cases, approvals, reminders, chat
+│   │   ├── login_api.py         # Login, logout, roles, login attempt limit
+│   │   ├── web_page.py          # Serves the page with its security headers
+│   │   └── message_limit.py     # 30 chat messages an hour for each tenant
+│   ├── auth/auth.py             # Accounts, password hashing, sessions
+│   │
+│   ├── cases/
+│   │   ├── repairs_workflow.py  # ADK workflow: intake agent, then record_cases
+│   │   ├── repairs_service.py   # Runs the workflow, and saves a case even if it fails
+│   │   ├── intake_cases.py      # Turns the agent's answer into cases; the danger word list
+│   │   ├── problem_types.py     # Builds the 174-type catalog
+│   │   ├── replies.py           # Fixed replies and safety advice
+│   │   ├── statuses.py          # Which status changes are allowed
+│   │   └── approvals.py         # Approve, decline, and find the reason
+│   │
+│   ├── agents/
+│   │   ├── intake_agent.py      # Agent 1: sorts a message
+│   │   ├── tenant_agent.py      # Agent 2: the tenant assistant
+│   │   ├── tenant_tools.py      # Its 3 tools
+│   │   ├── manager_agent.py     # Agent 3: the manager's assistant
+│   │   └── manager_server.py    # Its MCP server, with 7 tools
+│   ├── chat/
+│   │   ├── tenant_chat.py       # Tenant chat in the terminal
+│   │   └── manager_chat.py      # Manager chat in the terminal
+│   │
+│   ├── storage/database.py      # SQLite: 6 tables
+│   ├── deadlines/
+│   │   ├── violations.py        # City deadline rules
+│   │   ├── deadline_checks.py   # Finds deadlines and writes reminders
+│   │   └── daily_check.py       # Runs the check once, or every hour inside the app
+│   └── utils/times.py           # New York time
+│
 ├── web/                     # One page for both roles: plain HTML, CSS and JavaScript
-├── auth.py                  # Accounts, password hashing, sessions
-├── message_limit.py         # 30 chat messages an hour for each tenant
-│
-├── intake_agent.py          # Agent 1: sorts a message
-├── repairs_workflow.py      # ADK workflow: intake agent, then record_cases
-├── repairs_service.py       # Runs the workflow, and saves a case even if it fails
-├── intake_cases.py          # Turns the agent's answer into cases; the danger word list
-├── problem_types.py         # Builds the 174-type catalog
-├── replies.py               # Fixed replies and safety advice
-│
-├── tenant_agent.py          # Agent 2: the tenant assistant
-├── tenant_tools.py          # Its 3 tools
-├── tenant_chat.py           # Tenant chat in the terminal
-├── manager_agent.py         # Agent 3: the manager's assistant
-├── manager_server.py        # Its MCP server, with 7 tools
-├── manager_chat.py          # Manager chat in the terminal
-│
-├── database.py              # SQLite: 6 tables
-├── statuses.py              # Which status changes are allowed
-├── approvals.py             # Approve, decline, and find the reason
-├── violations.py            # City deadline rules
-├── deadline_checks.py       # Finds deadlines and writes reminders
-├── daily_check.py           # Runs the check once, or every hour inside the app
-├── times.py                 # New York time
 │
 ├── data/
 │   ├── complaints_sample.json   # 17,512 city complaint rows
@@ -334,8 +343,10 @@ The tests also need `pytest`.
 
 2. Install the packages:
    ```powershell
-   python -m pip install -r requirements.txt pytest
+   python -m pip install -r requirements.txt
+   python -m pip install -e ".[dev]"
    ```
+   The second line installs the project itself as the `repairs_desk` package, plus `pytest` and `ruff`. The `-e` means your edits take effect without reinstalling. Run every command from the project folder.
 
 3. Create a `.env` file in the project folder:
    ```
@@ -344,21 +355,21 @@ The tests also need `pytest`.
 
 4. Create a manager account, then a tenant account for apartment 3B:
    ```powershell
-   python auth.py
-   python auth.py tenant 3B
+   python -m repairs_desk.auth.auth
+   python -m repairs_desk.auth.auth tenant 3B
    ```
 
 5. Start the app:
    ```powershell
-   python -m uvicorn api:app
+   python -m uvicorn repairs_desk.api.app:app
    ```
    Open `http://localhost:8000`. Use `localhost` and not `127.0.0.1`, because the login cookie is only sent over a secure or local address. The account you sign in with decides which page you see.
 
 Both assistants also run in the terminal. For now, this is the only way to use the manager's assistant:
 
 ```powershell
-python tenant_chat.py
-python manager_chat.py
+python -m repairs_desk.chat.tenant_chat
+python -m repairs_desk.chat.manager_chat
 ```
 
 Run the tests. They are offline and free:
