@@ -450,6 +450,46 @@ def add_reminder(connection, case_id, kind, deadline):
             return {'status': "already_exists"}
         return {'status': "success", "reminder_id": cursor.lastrowid}
 
+def get_reminders(connection):
+    """List the deadline reminders that still matter.
+
+    Closed cases, deadlines that have been met and older reminders about
+    the same deadline are left out.
+
+    Args:
+        connection: An open connection from connect.
+
+    Returns:
+        A list of dicts, the earliest deadline first, with "case_id",
+        "apartment", "description", "status", "kind", "deadline" and
+        "created_at". Empty if there are none.
+    """
+    reminders = []
+    rows = connection.execute(
+        """
+        SELECT reminders.case_id, cases.apartment, cases.description,
+               cases.status, reminders.kind, reminders.deadline,
+               reminders.created_at
+        FROM reminders
+        JOIN cases ON cases.case_id = reminders.case_id
+        WHERE cases.status != 'closed'
+          AND reminders.deadline = CASE WHEN cases.status = 'fixed' THEN cases.certify_by
+                                        ELSE cases.correct_by
+                                   END
+          AND reminders.reminder_id = (
+              SELECT MAX(newer.reminder_id)
+              FROM reminders AS newer
+              WHERE newer.case_id = reminders.case_id
+                AND newer.deadline = reminders.deadline
+          )
+        ORDER BY reminders.deadline, reminders.case_id
+        """
+    ).fetchall()
+
+    for row in rows:
+        reminders.append(dict(row))
+    return reminders
+
 def find_cases(connection, status = None):
     """List cases, emergencies first, then the oldest.
 

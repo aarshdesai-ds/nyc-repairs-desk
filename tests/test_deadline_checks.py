@@ -94,3 +94,42 @@ def test_only_the_cases_that_need_a_reminder_get_one(connection):
         ("case late", "overdue", "2027-01-09"),
         ("case today", "due_today", "2027-01-11"),
         ("case fixed", "due_soon", "2027-01-14")]
+
+
+def test_the_manager_sees_only_the_reminders_that_still_matter(connection):
+    def seen():
+        return [(r["description"], r["kind"], r["deadline"]) for r in database.get_reminders(connection)]
+
+    both = {"correct_by": date(2027, 1, 13), "certify_by": date(2027, 1, 18)}
+    add_case(connection, "soon", correct_by=date(2027, 1, 16))
+    add_case(connection, "late", **both)
+    fixed = add_case(connection, "fixed", **both)
+    closed = add_case(connection, "closed", **both)
+    assert seen() == []
+
+    check_deadlines(connection, date(2027, 1, 11))
+    assert seen() == [(f"case {name}", "due_soon", "2027-01-13") for name in ("late", "fixed", "closed")]
+    for status in FIXED:
+        database.change_status(connection, fixed, status, "test")
+    database.change_status(connection, closed, "closed", "test")
+    assert seen() == [("case late", "due_soon", "2027-01-13")]
+
+    check_deadlines(connection, date(2027, 1, 15))
+    assert seen() == [("case late", "overdue", "2027-01-13"), ("case soon", "due_soon", "2027-01-16"),
+                      ("case fixed", "due_soon", "2027-01-18")]
+    assert set(database.get_reminders(connection)[0]) == {
+        "case_id", "apartment", "description", "status", "kind", "deadline", "created_at"}
+    assert database.get_reminders(connection)[2]["status"] == "fixed"
+
+
+def test_reopening_a_repair_brings_its_old_deadline_back(connection):
+    """A newer reminder about certifying must not hide the repair's own."""
+    case_id = add_case(connection, "1", correct_by=date(2027, 1, 13), certify_by=date(2027, 1, 18))
+    check_deadlines(connection, date(2027, 1, 14))
+    for status in FIXED:
+        database.change_status(connection, case_id, status, "test")
+    check_deadlines(connection, date(2027, 1, 15))
+    assert [r["deadline"] for r in database.get_reminders(connection)] == ["2027-01-18"]
+    with connection:
+        connection.execute("UPDATE cases SET status = 'scheduled' WHERE case_id = ?", (case_id,))
+    assert [(r["kind"], r["deadline"]) for r in database.get_reminders(connection)] == [("overdue", "2027-01-13")]
