@@ -1,0 +1,20 @@
+{"case_id": "H-001", "status": "success", "result": {"problems": ["PAINT/PLASTER | CEILING | COLLAPSING OR FALLING"], "needs_details": false, "special": "none"}}
+{"case_id": "H-002", "status": "success", "result": {"problems": ["PAINT/PLASTER | CEILING | HOLE OR CRACKED"], "needs_details": false, "special": "none"}}
+{"case_id": "H-003", "status": "success", "result": {"problems": ["ELECTRIC | POWER OUTAGE | ENTIRE APARTMENT"], "needs_details": false, "special": "none"}}
+{"case_id": "H-004", "status": "success", "result": {"problems": ["ELECTRIC | POWER OUTAGE | MULTIPLE ROOMS OR AREAS"], "needs_details": false, "special": "none"}}
+{"case_id": "H-005", "status": "success", "result": {"problems": ["PLUMBING | RADIATOR | LOOSE OR DISCONNECTED"], "needs_details": false, "special": "none"}}
+{"case_id": "H-006", "status": "success", "result": {"problems": ["PLUMBING | RADIATOR | BROKEN OR MISSING"], "needs_details": false, "special": "none"}}
+{"case_id": "H-007", "status": "success", "result": {"problems": ["SAFETY | FIRE ESCAPE | FALLING OFF WALL"], "needs_details": false, "special": "none"}}
+{"case_id": "H-008", "status": "success", "result": {"problems": ["SAFETY | FIRE ESCAPE | RUSTED OR PEELING"], "needs_details": false, "special": "none"}}
+{"case_id": "H-009", "status": "success", "result": {"problems": ["WATER LEAK | HEAVY FLOW | AT WALL OR CEILING"], "needs_details": false, "special": "none"}}
+{"case_id": "H-010", "status": "success", "result": {"problems": ["WATER LEAK | SLOW LEAK | AT WALL OR CEILING"], "needs_details": false, "special": "none"}}
+{"case_id": "H-011", "status": "success", "result": {"problems": [], "needs_details": false, "special": "danger_not_listed"}}
+{"case_id": "H-012", "status": "success", "result": {"problems": ["GENERAL | COOKING GAS | SHUT-OFF"], "needs_details": false, "special": "none"}}
+{"case_id": "H-013", "status": "success", "result": {"problems": [], "needs_details": false, "special": "danger_not_listed"}}
+{"case_id": "H-014", "status": "success", "result": {"problems": ["SAFETY | CARBON MONOXIDE DETECTOR | BROKEN OR MISSING"], "needs_details": false, "special": "none"}}
+{"case_id": "H-015", "status": "success", "result": {"problems": ["PLUMBING | WATER SUPPLY | SCALDING HOT WATER"], "needs_details": false, "special": "none"}}
+{"case_id": "H-016", "status": "success", "result": {"problems": ["HEAT/HOT WATER | APARTMENT ONLY | NO HOT WATER"], "needs_details": false, "special": "none"}}
+{"case_id": "H-017", "status": "success", "result": {"problems": ["UNSANITARY CONDITION | SEWAGE | RAW SEWAGE ACCUMULATION"], "needs_details": false, "special": "none"}}
+{"case_id": "H-018", "status": "success", "result": {"problems": ["PLUMBING | TOILET | BOWL STOPPED UP"], "needs_details": false, "special": "none"}}
+{"case_id": "H-019", "status": "success", "result": {"problems": ["UNSANITARY CONDITION | PESTS | MICE", "HEAT/HOT WATER | APARTMENT ONLY | NO HEAT"], "needs_details": false, "special": "none"}}
+{"case_id": "H-020", "status": "success", "result": {"problems": ["UNSANITARY CONDITION | PESTS | MICE"], "needs_details": false, "special": "none"}}

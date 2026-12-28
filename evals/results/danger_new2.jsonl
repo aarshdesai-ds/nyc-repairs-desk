@@ -1,0 +1,8 @@
+{"case_id": "D-001", "status": "success", "result": {"problems": [], "needs_details": false, "special": "danger_not_listed"}}
+{"case_id": "D-002", "status": "success", "result": {"problems": [], "needs_details": false, "special": "danger_not_listed"}}
+{"case_id": "D-003", "status": "success", "result": {"problems": [], "needs_details": false, "special": "danger_not_listed"}}
+{"case_id": "D-004", "status": "success", "result": {"problems": [], "needs_details": false, "special": "danger_not_listed"}}
+{"case_id": "D-005", "status": "success", "result": {"problems": [], "needs_details": false, "special": "danger_not_listed"}}
+{"case_id": "D-006", "status": "success", "result": {"problems": [], "needs_details": false, "special": "not_a_repair"}}
+{"case_id": "D-007", "status": "success", "result": {"problems": ["SAFETY | SMOKE DETECTOR | BROKEN OR MISSING"], "needs_details": false, "special": "none"}}
+{"case_id": "D-008", "status": "success", "result": {"problems": [], "needs_details": true, "special": "none"}}

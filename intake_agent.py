@@ -43,8 +43,8 @@ needs_details
   not_a_repair. If they name the problem, label it as usual.
 
 special
-- danger_not_listed: a gas smell, a fire, or a carbon monoxide alarm sounding.
-  Return no problems.
+- danger_not_listed: a gas smell, a fire, a carbon monoxide alarm sounding, or smoke or a burning smell that could come from a fire or from something overheating. It must be happening now. Return no problems.
+- Look for danger before you choose any label. Danger always wins, even if a label describes it exactly, and even if most of the message is about an ordinary repair. A tenant who sounds unsure or relaxed is still in danger.
 - not_a_repair: rent, parking, noise or a general question. Return no problems.
 - none: everything else.
 

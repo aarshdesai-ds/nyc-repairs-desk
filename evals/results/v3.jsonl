@@ -1,0 +1,30 @@
+{"case_id": "P-001", "status": "success", "result": {"problems": ["FLOORING/STAIRS | STAIRS | STAIR COVERING TORN OR MISSING"], "needs_details": false, "special": "none"}}
+{"case_id": "P-002", "status": "success", "result": {"problems": ["SAFETY | SMOKE DETECTOR | BROKEN OR MISSING"], "needs_details": false, "special": "none"}}
+{"case_id": "P-003", "status": "success", "result": {"problems": ["OUTSIDE BUILDING | ROOFING | LEAKING"], "needs_details": false, "special": "none"}}
+{"case_id": "P-004", "status": "success", "result": {"problems": ["PLUMBING | BASIN/SINK | PIPE LEAKING"], "needs_details": false, "special": "none"}}
+{"case_id": "P-005", "status": "success", "result": {"problems": ["ELEVATOR | MAINTENANCE | GLASS OR MIRROR BROKEN"], "needs_details": false, "special": "none"}}
+{"case_id": "P-006", "status": "success", "result": {"problems": ["GENERAL | BELL/BUZZER/INTERCOM | BROKEN OR MISSING"], "needs_details": false, "special": "none"}}
+{"case_id": "P-007", "status": "success", "result": {"problems": ["PAINT/PLASTER | WALL | CHIPPED/PEELING/FLAKING"], "needs_details": false, "special": "none"}}
+{"case_id": "P-008", "status": "success", "result": {"problems": ["ELECTRIC | OUTLET/SWITCH | OUTLET SEALED OR DEFECTIVE"], "needs_details": false, "special": "none"}}
+{"case_id": "P-009", "status": "success", "result": {"problems": ["UNSANITARY CONDITION | GARBAGE/RECYCLING STORAGE | ACCUMULATION"], "needs_details": false, "special": "none"}}
+{"case_id": "P-010", "status": "success", "result": {"problems": ["HEAT/HOT WATER | ENTIRE BUILDING | NO HEAT"], "needs_details": false, "special": "none"}}
+{"case_id": "P-011", "status": "success", "result": {"problems": ["SAFETY | FIRE ESCAPE | DROP LADDER MISSING OR BROKEN"], "needs_details": false, "special": "none"}}
+{"case_id": "P-012", "status": "success", "result": {"problems": ["FLOORING/STAIRS | STAIRS | CONSECUTIVE STEPS BROKEN/MISSING"], "needs_details": false, "special": "none"}}
+{"case_id": "P-013", "status": "success", "result": {"problems": ["SAFETY | SPRINKLER | SYSTEM BROKEN OR MISSING"], "needs_details": false, "special": "none"}}
+{"case_id": "P-014", "status": "success", "result": {"problems": ["ELECTRIC | POWER OUTAGE | ENTIRE APARTMENT"], "needs_details": false, "special": "none"}}
+{"case_id": "P-015", "status": "success", "result": {"problems": ["ELECTRIC | POWER OUTAGE | HALLS AND STAIRS ONLY"], "needs_details": false, "special": "none"}}
+{"case_id": "P-016", "status": "success", "result": {"problems": ["PLUMBING | WATER SUPPLY | SCALDING HOT WATER"], "needs_details": false, "special": "none"}}
+{"case_id": "P-017", "status": "success", "result": {"problems": ["ELECTRIC | POWER OUTAGE | ENTIRE BUILDING"], "needs_details": false, "special": "none"}}
+{"case_id": "P-018", "status": "success", "result": {"problems": ["SAFETY | FIRE ESCAPE | REMOVED"], "needs_details": false, "special": "none"}}
+{"case_id": "P-019", "status": "success", "result": {"problems": ["SAFETY | CARBON MONOXIDE DETECTOR | BROKEN OR MISSING", "SAFETY | SMOKE DETECTOR | BROKEN OR MISSING"], "needs_details": false, "special": "none"}}
+{"case_id": "P-020", "status": "success", "result": {"problems": ["HEAT/HOT WATER | APARTMENT ONLY | NO HEAT", "PLUMBING | BASIN/SINK | DRAIN PIPE BLOCKED OR BROKEN"], "needs_details": false, "special": "none"}}
+{"case_id": "P-021", "status": "success", "result": {"problems": ["PAINT/PLASTER | CEILING | COLLAPSING OR FALLING", "UNSANITARY CONDITION | MOLD | N/A"], "needs_details": false, "special": "none"}}
+{"case_id": "P-022", "status": "success", "result": {"problems": ["ELEVATOR | MAINTENANCE | DIRTY OR UNSANITARY", "UNSANITARY CONDITION | PESTS | ROACHES"], "needs_details": false, "special": "none"}}
+{"case_id": "P-023", "status": "success", "result": {"problems": ["DOOR/WINDOW | DOOR | BROKEN OR MISSING", "PAINT/PLASTER | WALL | BULGING/HOLE/CRACKED", "PLUMBING | STEAM PIPE/RISER | CRACKED OR BROKEN"], "needs_details": false, "special": "none"}}
+{"case_id": "P-024", "status": "success", "result": {"problems": [], "needs_details": true, "special": "none"}}
+{"case_id": "P-025", "status": "success", "result": {"problems": [], "needs_details": true, "special": "none"}}
+{"case_id": "P-026", "status": "success", "result": {"problems": [], "needs_details": true, "special": "none"}}
+{"case_id": "P-027", "status": "success", "result": {"problems": ["UNSANITARY CONDITION | PESTS | MICE"], "needs_details": true, "special": "none"}}
+{"case_id": "P-028", "status": "success", "result": {"problems": [], "needs_details": false, "special": "danger_not_listed"}}
+{"case_id": "P-029", "status": "success", "result": {"problems": [], "needs_details": false, "special": "not_a_repair"}}
+{"case_id": "P-030", "status": "success", "result": {"problems": ["PLUMBING | TOILET | CONTINUOUSLY RUNS"], "needs_details": false, "special": "none"}}
