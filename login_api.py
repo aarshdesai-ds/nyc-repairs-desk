@@ -4,6 +4,7 @@ The browser keeps the login token in a cookie that page scripts cannot
 read. Protect an endpoint by giving it this input:
 
     user: dict = Depends(require_manager)
+    user: dict = Depends(require_tenant)
 """
 
 import time
@@ -84,6 +85,17 @@ def require_manager(user: dict = Depends(current_user)) -> dict:
     """
     if user["role"] != "manager":
         raise HTTPException(status_code=403, detail="Only a manager can do this.")
+    return user
+
+
+def require_tenant(user: dict = Depends(current_user)) -> dict:
+    """Let only a tenant through. Anyone else gets a 403.
+
+    Returns:
+        The tenant, as a dict like the one from current_user.
+    """
+    if user["role"] != "tenant":
+        raise HTTPException(status_code=403, detail="Only a tenant can do this.")
     return user
 
 

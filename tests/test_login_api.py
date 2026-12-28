@@ -34,6 +34,10 @@ def client(path):
     def secret(user: dict = Depends(login_api.require_manager)):
         return {"by": user["user_id"]}
 
+    @app.get("/home")
+    def home(user: dict = Depends(login_api.require_tenant)):
+        return {"apartment": user["apartment"]}
+
     return TestClient(app, base_url="https://testserver")
 
 
@@ -64,6 +68,13 @@ def test_a_tenant_is_not_a_manager(client):
     log_in(client, "ana@example.com")
     assert client.get("/me").json()["user"]["apartment"] == "3B"
     assert client.get("/secret").status_code == 403
+    assert client.get("/home").json() == {"apartment": "3B"}
+
+
+def test_a_manager_is_not_a_tenant(client):
+    assert client.get("/home").status_code == 401
+    log_in(client)
+    assert client.get("/home").status_code == 403
 
 
 def test_a_closed_account_loses_access_at_once(client, path):

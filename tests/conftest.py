@@ -8,7 +8,11 @@ overwrite the real evals/pilot.jsonl.
 import sys
 from pathlib import Path
 
+import dotenv
 import pytest
+
+# No test may read the real .env file, whatever it imports.
+dotenv.load_dotenv = lambda *args, **kwargs: False
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR))

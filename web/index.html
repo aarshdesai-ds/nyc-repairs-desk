@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Repairs desk</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <form id="login" class="card" hidden>
+      <h1>Repairs desk</h1>
+      <p class="quiet">Log in with your tenant or manager account.</p>
+      <label>Email <input id="email" type="email" autocomplete="username" required maxlength="254"></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <p id="login-error" class="error" role="alert"></p>
+      <button class="primary">Log in</button>
+    </form>
+
+    <div id="desk" hidden>
+      <header>
+        <h1>Repairs desk</h1>
+        <span id="who" class="quiet"></span>
+        <button id="logout">Log out</button>
+      </header>
+      <p id="message" role="status"></p>
+      <div id="manager">
+      <section id="reminders" class="card warning" hidden>
+        <h2>Deadlines that need your attention</h2>
+        <ul></ul>
+      </section>
+      <div class="columns">
+        <section>
+          <div class="tabs">
+            <button id="show-waiting" aria-pressed="true">Waiting for you</button>
+            <button id="show-all" aria-pressed="false">All cases</button>
+          </div>
+          <ul id="cases" class="card"></ul>
+        </section>
+        <section id="detail" class="card" aria-live="polite"></section>
+      </div>
+      </div>
+      <section id="chat" class="card" hidden>
+        <p class="danger"><strong>Smell gas, or see smoke or fire?</strong> Leave now, then call 911 from outside. Don't wait for an answer here.</p>
+        <ul id="chat-log" role="log" aria-label="Chat"></ul>
+        <form id="chat-form">
+          <label>Your message <textarea id="chat-text" rows="3" maxlength="2000" required></textarea></label>
+          <div class="buttons"><button class="primary">Send</button></div>
+        </form>
+      </section>
+    </div>
+    <noscript>This page needs JavaScript.</noscript>
+  </main>
+</body>
+</html>

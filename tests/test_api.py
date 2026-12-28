@@ -16,6 +16,7 @@ from deadline_checks import check_deadlines
 
 PASSWORD = "correct horse battery"
 OPEN_TO_ALL = {"/login", "/logout", "/me"}
+FOR_TENANTS = {"/chat"}
 
 
 @pytest.fixture
@@ -52,14 +53,16 @@ def add_case(connection, number, *statuses, urgency="NON EMERGENCY", **fields):
     return case_id
 
 
-def test_every_endpoint_needs_a_manager(connection):
+def test_every_endpoint_needs_the_right_login(connection):
     """This also covers endpoints added later."""
     endpoints = [(method.upper(), re.sub(r"{\w+}", "1", path))
                  for path, methods in api.app.openapi()["paths"].items() if path not in OPEN_TO_ALL for method in methods]
     assert ("GET", "/cases") in endpoints
-    for email, code in ((None, 401), ("ana@example.com", 403)):
+    for_tenants = [e for e in endpoints if e[1] in FOR_TENANTS]
+    for_managers = [e for e in endpoints if e[1] not in FOR_TENANTS]
+    for email, refused, code in ((None, endpoints, 401), ("ana@example.com", for_managers, 403), ("boss@example.com", for_tenants, 403)):
         client = client_for(email)
-        assert {(m, p): client.request(m, p).status_code for m, p in endpoints} == dict.fromkeys(endpoints, code)
+        assert {(m, p): client.request(m, p).status_code for m, p in refused} == dict.fromkeys(refused, code)
 
 
 def test_cases_are_listed_with_emergencies_first(connection, manager, monkeypatch):

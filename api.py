@@ -1,20 +1,34 @@
+import logging
 from contextlib import closing
 
 from fastapi import Depends, FastAPI, HTTPException
+from google.adk.runners import InMemoryRunner
 from pydantic import BaseModel, Field
 
-from database import DATABASE_FILE, connect, create_tables, find_cases, get_case, get_history, get_notes, get_reminders
-from login_api import require_manager, router
-from statuses import ALLOWED_MOVES
-from times import local_time
 from approvals import approve_case, decline_case
+from database import DATABASE_FILE, connect, create_tables, find_cases, get_case, get_history, get_notes, get_reminders
+from login_api import require_manager, require_tenant, router
+from statuses import ALLOWED_MOVES
+from tenant_agent import tenant_agent
+from tenant_chat import APP_NAME, ERROR_TEXT, send_message
+from times import local_time
+from web_page import page_router
+
+logger = logging.getLogger(__name__)
+runner = InMemoryRunner(agent = tenant_agent, app_name = APP_NAME)
 
 app = FastAPI(title="Repairs desk")
 app.include_router(router)
+app.include_router(page_router)
 
 class DeclineForm(BaseModel):
     """What the Decline button sends."""
     reason: str = Field(max_length=500, description="Why it is declined. The tenant will see this.")
+
+class ChatForm(BaseModel):
+    """What the chat page sends."""
+    chat_id: str = Field(min_length=1, max_length=64, description="Made up by the page for each visit.")
+    message: str = Field(max_length=2000)
 
 def finish(result):
     """Turn the result of an approval into an answer for the browser.
@@ -89,3 +103,34 @@ def list_reminders(user: dict = Depends(require_manager)) -> dict:
     for reminder in reminders:
         reminder['created_at'] = local_time(reminder['created_at'])
     return {"count": len(reminders), "reminders": reminders}
+
+async def open_chat(user_id, apartment, chat_id):
+    """Find a tenant's chat, or start it if this is the first message.
+
+    Args:
+        user_id: The logged-in tenant's ID, as text.
+        apartment: The tenant's apartment, from their login.
+        chat_id: The chat's ID, from the page.
+
+    Returns:
+        The chat's ADK session.
+    """
+    result = await runner.session_service.get_session(app_name = APP_NAME, user_id = user_id, session_id = chat_id)
+    if result is not None:
+        return result
+    result = await runner.session_service.create_session(app_name = APP_NAME, user_id=user_id, session_id= chat_id, state = {"apartment": apartment})
+    return result
+
+@app.post("/chat")
+async def chat(form: ChatForm, user: dict = Depends(require_tenant)) -> dict:
+    """Send a tenant's message to the agent and return its reply."""
+    if not form.message.strip():
+        raise HTTPException(status_code=400, detail="Please type a message.")
+    user_id = str(user['user_id'])
+    try:
+        session = await open_chat(user_id = user_id, apartment = user['apartment'], chat_id = form.chat_id)
+        reply = await send_message(runner, user_id, session.id, form.message.strip())
+    except Exception:
+        logger.exception("The tenant chat failed")
+        reply = ERROR_TEXT
+    return {'reply': reply}
