@@ -11,6 +11,7 @@ dependencies = [
     "fastapi",
     "google-adk",
     "google-genai",
+    "httpx",
     "mcp",
     "pydantic",
     "python-dotenv",
@@ -21,7 +22,6 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "httpx",
     "pytest",
     "ruff",
 ]
