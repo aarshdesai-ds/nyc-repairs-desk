@@ -1,5 +1,7 @@
 import logging
 
+import httpx
+
 from repairs_desk.auth.auth import clean_apartment
 from repairs_desk.cases.intake_cases import save_cases
 from repairs_desk.deadlines.violations import ACT_NOW, categorize, to_date
@@ -10,6 +12,7 @@ logger = logging.getLogger(__name__)
 NEEDS_A_PERSON = {"lead", "repair_order", "unknown"}
 URGENCY = {"A": "NON EMERGENCY", "B": "NON EMERGENCY", "C": "EMERGENCY"}
 CERTIFIED = {"NOV CERTIFIED ON TIME", "NOV CERTIFIED LATE"}
+VIOLATIONS_URL = "https://data.cityofnewyork.us/resource/wvxf-dwi5.json"
 
 
 def city_date(violation, name):
@@ -101,3 +104,44 @@ def import_notices(connection, violations):
             continue
         plans.append(plan)
     return save_cases(connection, plans)
+
+
+def fetch_violations(building_id, since):
+    """Fetch one building's open violations from the city's public data.
+
+    Args:
+        building_id: The city's number for the building, e.g. "11708".
+        since: Leave out violations issued before this date.
+
+    Returns:
+        A list of rows, oldest first. Empty if there are none.
+
+    Raises:
+        ValueError: If the building ID isn't a number.
+        httpx.HTTPError: If the city can't be reached or refuses.
+    """
+    if not isinstance(building_id, str) or not building_id.isdigit():
+        raise ValueError(f"The building ID must be a number, not {building_id!r}")
+    params = {
+        "$where": (
+            f"buildingid = '{building_id}' AND violationstatus = 'Open' "
+            f"AND novissueddate >= '{since.isoformat()}'"
+        ),
+        "$order": "novissueddate, violationid",
+        "$limit": 5000,
+    }
+    response = httpx.get(VIOLATIONS_URL, params=params, timeout=30)
+    response = response.raise_for_status()
+    return response.json()
+
+
+if __name__ == "__main__":
+    notice = {
+        "violationid": "2",
+        "class": "B",
+        "ordernumber": "501",
+        "novdescription": "Broken plaster",
+        "originalcorrectbydate": "2027-01-28T00:00:00.000",
+        "newcorrectbydate": "2027-02-10T00:00:00.000",
+    }
+    print(plan_notice(notice))

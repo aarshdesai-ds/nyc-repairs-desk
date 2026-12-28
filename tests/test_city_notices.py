@@ -3,10 +3,17 @@
 from contextlib import closing
 from datetime import date
 
+import httpx
 import pytest
 
 from repairs_desk.cases.intake_cases import save_cases
-from repairs_desk.deadlines.city_notices import city_date, import_notices, plan_notice
+from repairs_desk.deadlines.city_notices import (
+    VIOLATIONS_URL,
+    city_date,
+    fetch_violations,
+    import_notices,
+    plan_notice,
+)
 from repairs_desk.storage.database import (
     change_status,
     connect,
@@ -193,3 +200,77 @@ def test_one_bad_notice_does_not_stop_the_rest(broken, connection, caplog):
 def test_a_tenant_case_with_the_same_id_is_not_mixed_up(connection):
     create_case(connection, {"source": "tenant", "source_id": "7", "description": "mice"})
     assert len(import_notices(connection, [notice(violationid="7")])) == 1
+
+
+# ---------- fetch_violations ----------
+
+
+@pytest.fixture
+def city(monkeypatch):
+    """A pretend city website. Nothing here uses the internet."""
+
+    class City:
+        status = 200
+        rows = []
+        error = None
+        requests = []
+        timeout = None
+
+    pretend = City()
+    pretend.requests = []
+
+    def answer(request):
+        pretend.requests.append(request)
+        if pretend.error:
+            raise pretend.error
+        return httpx.Response(pretend.status, json=pretend.rows)
+
+    def get(url, params=None, timeout=None):
+        pretend.timeout = timeout
+        with httpx.Client(transport=httpx.MockTransport(answer)) as client:
+            return client.get(url, params=params)
+
+    monkeypatch.setattr(httpx, "get", get)
+    return pretend
+
+
+def test_the_rows_come_back_as_the_city_sent_them(city):
+    city.rows = [notice(violationid="1"), notice(violationid="2")]
+    assert fetch_violations("11708", date(2026, 1, 1)) == city.rows
+
+
+def test_no_violations_gives_an_empty_list(city):
+    assert fetch_violations("11708", date(2026, 1, 1)) == []
+
+
+def test_the_city_is_asked_for_the_right_rows(city):
+    fetch_violations("11708", date(2026, 1, 5))
+    [request] = city.requests
+    assert str(request.url).split("?")[0] == VIOLATIONS_URL
+    query = request.url.params
+    assert query["$where"] == (
+        "buildingid = '11708' AND violationstatus = 'Open' AND novissueddate >= '2026-01-05'"
+    )
+    assert query["$order"] == "novissueddate, violationid"
+    assert int(query["$limit"]) >= 5000  # the city sends only 1,000 without a limit
+    assert city.timeout
+
+
+@pytest.mark.parametrize("building_id", ["", "abc", "11708'", "1 OR 1=1", " 11708", None, 11708])
+def test_a_bad_building_id_never_reaches_the_city(building_id, city):
+    with pytest.raises(ValueError, match="must be a number"):
+        fetch_violations(building_id, date(2026, 1, 1))
+    assert city.requests == []
+
+
+@pytest.mark.parametrize("status", [400, 404, 429, 500, 503])
+def test_an_error_page_is_never_taken_for_data(status, city):
+    city.status = status
+    with pytest.raises(httpx.HTTPError):
+        fetch_violations("11708", date(2026, 1, 1))
+
+
+def test_no_connection_is_an_error_not_an_empty_list(city):
+    city.error = httpx.ConnectError("offline")
+    with pytest.raises(httpx.HTTPError):
+        fetch_violations("11708", date(2026, 1, 1))
