@@ -6,6 +6,7 @@ from google.adk.tools.mcp_tool import McpToolset
 from google.adk.tools.mcp_tool.mcp_session_manager import StdioConnectionParams
 from google.genai import types
 from mcp import StdioServerParameters
+from repairs_desk.utils.config import config as app_config
 
 SERVER_FILE = Path(__file__).resolve().parent / "manager_server.py"
 
@@ -47,19 +48,19 @@ manager_tools = McpToolset(
                 str(SERVER_FILE)
             ],
         ),
-        timeout = 30,
+        timeout = app_config["manager_tools"]["timeout_seconds"],
     ),
     tool_filter = ["list_cases", "list_due_cases", "get_case_details", "schedule_repair", "mark_fixed", "close_case", "cancel_visit"]
 )
 
 manager_agent = LlmAgent(
     name = "manager_agent",
-    model = "gemini-3.8-flash",
+    model = app_config["llm"]["model"],
     description = "Helps the manager keep track of repairs",
     instruction = MANAGER_RULES,
     tools = [manager_tools],
     generate_content_config = types.GenerateContentConfig(
-        temperature = 0,
-        max_output_tokens = 2000
+        temperature = app_config["llm"]["temperature"],
+        max_output_tokens = app_config["llm"]["max_output_tokens"]
     )
 )

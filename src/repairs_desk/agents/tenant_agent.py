@@ -1,5 +1,6 @@
 from google.adk.agents import LlmAgent
 from google.genai import types
+from repairs_desk.utils.config import config as app_config
 from repairs_desk.agents.tenant_tools import get_my_cases, report_problem, add_details
 
 TENANT_RULES = """You help tenants of a New York City landlord with repairs.
@@ -46,12 +47,12 @@ Style
 
 tenant_agent = LlmAgent(
     name = "tenant_agent",
-    model = "gemini-3.8-flash",
+    model = app_config["llm"]["model"],
     description = "Helps a tenant with their repairs",
     instruction = TENANT_RULES,
     tools = [get_my_cases, report_problem, add_details],
     generate_content_config = types.GenerateContentConfig(
-        temperature = 0,
-        max_output_tokens = 2000
+        temperature = app_config["llm"]["temperature"],
+        max_output_tokens = app_config["llm"]["max_output_tokens"]
     )
 )

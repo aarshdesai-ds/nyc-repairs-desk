@@ -1,5 +1,7 @@
-MAX_MESSAGES = 30
-WINDOW_SECONDS = 60 * 60
+from repairs_desk.utils.config import config as app_config
+
+MAX_MESSAGES = app_config["limits"]["chat_messages"]
+WINDOW_SECONDS = app_config["limits"]["chat_window_seconds"]
 
 _sent = {}
 

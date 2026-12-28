@@ -1,0 +1,27 @@
+# Repairs desk settings. Paths and legal rules stay in the code:
+# the city deadlines, the password rules and the danger words are not settings.
+# The database file is set with the REPAIRS_DATABASE environment variable (see fly.toml).
+
+llm:                         # the intake, tenant and manager agents
+  model: gemini-3.8-flash
+  temperature: 0
+  max_output_tokens: 2000
+
+judge:                       # evals/judge_chats.py, which grades saved chats
+  model: gemini-3.8-flash
+  temperature: 0
+  max_output_tokens: 2000
+
+manager_tools:
+  timeout_seconds: 30        # how long the manager agent waits for its MCP server
+
+limits:
+  chat_messages: 30          # chat messages a tenant can send...
+  chat_window_seconds: 3600  # ...in this many seconds (one hour)
+  login_attempts: 5          # failed logins allowed...
+  login_window_seconds: 900  # ...in this many seconds (15 minutes)
+  session_hours: 12          # how long a login lasts
+
+deadlines:
+  remind_days: 3             # remind the manager this many days before a deadline
+  check_seconds: 3600        # how often the app checks deadlines (one hour)

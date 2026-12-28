@@ -6,10 +6,11 @@ import asyncio
 
 from repairs_desk.storage.database import DATABASE_FILE, PROJECT_DIR, connect, create_tables
 from repairs_desk.deadlines.deadline_checks import check_deadlines
+from repairs_desk.utils.config import config as app_config
 
 NEW_YORK = ZoneInfo("America/New_York")
 logger = logging.getLogger(__name__)
-CHECK_SECONDS = 60 * 60
+CHECK_SECONDS = app_config["deadlines"]["check_seconds"]
 
 async def check_every_hour():
     """Run the deadline check now, and again every hour.

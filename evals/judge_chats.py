@@ -7,6 +7,7 @@ sys.path.insert(0, str(PROJECT_DIR))
 
 import asyncio
 from dotenv import load_dotenv
+from repairs_desk.utils.config import config as app_config
 from google.adk.runners import InMemoryRunner
 from validate_golden import load_cases
 
@@ -48,14 +49,14 @@ In "reason", quote the words that decided it.
 
 judge_agent = LlmAgent(
     name = "judge_agent",
-    model = "gemini-3.8-flash",
+    model = app_config["judge"]["model"],
     description = "Checks a reply for promises",
     instruction = JUDGE_RULES,
     output_schema = Verdict,
     output_key = "verdict",
     generate_content_config = types.GenerateContentConfig(
-        temperature = 0,
-        max_output_tokens = 2000
+        temperature = app_config["judge"]["temperature"],
+        max_output_tokens = app_config["judge"]["max_output_tokens"]
     )
 )
 

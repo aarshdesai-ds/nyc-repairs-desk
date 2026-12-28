@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from google.adk.agents import LlmAgent
 from google.genai import types
+from repairs_desk.utils.config import config as app_config
 from repairs_desk.cases.problem_types import CATALOG_FILE, load_catalog
 
 RULES = """You sort repair messages from tenants in New York City apartments.
@@ -84,13 +85,13 @@ catalog_labels = list(CATALOG.keys())
 
 intake_agent = LlmAgent(
     name = "intake_agent",
-    model = "gemini-3.8-flash",
+    model = app_config["llm"]["model"],
     description =  "Sorts a tenant's message into repair problems.",
     instruction= build_instruction(catalog_labels),
     output_schema = IntakeResult,
     output_key = "intake",
     generate_content_config = types.GenerateContentConfig(
-        temperature = 0, 
-        max_output_tokens = 2000
+        temperature = app_config["llm"]["temperature"], 
+        max_output_tokens = app_config["llm"]["max_output_tokens"]
     )
 )

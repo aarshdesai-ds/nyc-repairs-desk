@@ -15,13 +15,14 @@ from contextlib import closing
 from datetime import datetime, timedelta
 
 from repairs_desk.storage.database import DATABASE_FILE, connect, create_tables, utc_now
+from repairs_desk.utils.config import config as app_config
 
 SALT_BYTES = 16
 SCRYPT_SETTINGS = {"n": 2**14, "r": 8, "p": 5}
 MIN_PASSWORD_LENGTH = 12
 MAX_PASSWORD_LENGTH = 128
 TOKEN_BYTES = 32
-SESSION_HOURS = 12
+SESSION_HOURS = app_config["limits"]["session_hours"]
 ROLES = {"tenant", "manager"}
 
 

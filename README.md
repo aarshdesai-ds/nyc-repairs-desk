@@ -240,6 +240,7 @@ nyc-repairs-desk/
 ├── .env                     # Not committed: the Gemini API key
 │
 ├── pyproject.toml           # Package settings: name, dependencies, pytest and ruff config
+├── config.yaml              # Model settings, chat and login limits, reminder days
 │
 ├── src/repairs_desk/        # The installable package: import repairs_desk
 │   ├── api/
@@ -273,7 +274,9 @@ nyc-repairs-desk/
 │   │   ├── violations.py        # City deadline rules
 │   │   ├── deadline_checks.py   # Finds deadlines and writes reminders
 │   │   └── daily_check.py       # Runs the check once, or every hour inside the app
-│   └── utils/times.py           # New York time
+│   └── utils/
+│       ├── times.py             # New York time
+│       └── config.py            # Reads config.yaml
 │
 ├── web/                     # One page for both roles: plain HTML, CSS and JavaScript
 │
@@ -298,7 +301,7 @@ nyc-repairs-desk/
 │   ├── building.py, run_manager.py, score_manager.py
 │   └── results/                 # Every saved run: 25 files
 │
-└── tests/                   # 626 offline tests in 28 files
+└── tests/                   # 630 offline tests in 29 files
 ```
 
 | Part | Lines (rounded) |

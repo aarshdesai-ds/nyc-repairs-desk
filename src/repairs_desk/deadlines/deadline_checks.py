@@ -1,9 +1,10 @@
 from datetime import date
 from repairs_desk.storage.database import add_reminder, due_cases
 from textwrap import shorten
+from repairs_desk.utils.config import config as app_config
 
 KIND_TEXT = {"overdue": "OVERDUE", "due_today": "due today", "due_soon": "due soon"}
-REMIND_DAYS = 3
+REMIND_DAYS = app_config["deadlines"]["remind_days"]
 
 def reminder_kind(next_deadline: str, today: date):
     """Decide whether a deadline needs a reminder today.

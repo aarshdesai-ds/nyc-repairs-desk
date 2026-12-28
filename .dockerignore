@@ -3,6 +3,7 @@
 *
 !*.py
 !pyproject.toml
+!config.yaml
 !src
 !requirements.txt
 !web
