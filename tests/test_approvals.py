@@ -82,3 +82,18 @@ def test_nothing_else_can_be_declined(connection, status):
 
 def test_declining_a_case_that_does_not_exist(connection):
     assert approvals.decline_case(connection, 99, 7, "x") == {"status": "not_found"}
+
+
+def test_the_reason_for_declining_can_be_found_again(connection):
+    case_id = add_case(connection, "needs_review")
+    assert approvals.decline_reason(database.get_history(connection, case_id)) == ""
+    approvals.decline_case(connection, case_id, 7, "same as case 1: mice")
+    assert approvals.decline_reason(database.get_history(connection, case_id)) == "same as case 1: mice"
+
+
+@pytest.mark.parametrize("reasons", [
+    [], ["case created"], ["case created", "tenant says: it works"],
+    ["case created", "replaced by case 5 after the tenant added details"],
+    ["declined by manager 7: x", "something later"]])
+def test_other_cases_have_no_reason_for_declining(reasons):
+    assert approvals.decline_reason([{"reason": reason} for reason in reasons]) == ""
