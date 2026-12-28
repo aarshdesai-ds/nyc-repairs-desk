@@ -240,6 +240,7 @@ nyc-repairs-desk/
 ├── .env                     # Not committed: the Gemini API key
 │
 ├── pyproject.toml           # Package settings: name, dependencies, pytest and ruff config
+├── .github/workflows/ci.yml # CI: lint, format check and the offline tests on every pull request
 ├── config.yaml              # Model settings, chat and login limits, reminder days
 │
 ├── src/repairs_desk/        # The installable package: import repairs_desk
@@ -380,6 +381,16 @@ Run the tests. They are offline and free:
 ```powershell
 python -m pytest
 ```
+
+Before you push, run the same checks CI runs. `ruff format .` fixes the layout for you; `ruff check --fix .` fixes what it safely can:
+
+```powershell
+ruff format .
+ruff check .
+python -m pytest -m "not llm"
+```
+
+GitHub Actions runs these three checks on every pull request and every push to `main` (see `.github/workflows/ci.yml`). It reads `GOOGLE_API_KEY` from the repository's secrets. A green tick on the pull request means they all passed.
 
 ---
 
