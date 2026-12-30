@@ -51,4 +51,7 @@ header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 #chat-log { display: flex; flex-direction: column; gap: 8px; height: 45vh; min-height: 200px; overflow-y: auto; margin-bottom: 12px; }
 #chat-log li { max-width: 85%; padding: 8px 12px; border-radius: 10px; background: #f1f5f9; white-space: pre-wrap; overflow-wrap: anywhere; }
 #chat-log li.mine { align-self: flex-end; background: #4338ca; color: white; }
+#chat-log li.working { animation: working 1.4s ease-in-out infinite; }
+@keyframes working { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { #chat-log li.working { animation: none; } }
 @media (max-width: 700px) { main { padding: 14px; } .columns { grid-template-columns: 1fr; } }

@@ -1,9 +1,11 @@
 import asyncio
+import json
 import logging
 import time
 from contextlib import asynccontextmanager, closing
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
 from google.adk.runners import InMemoryRunner
 from pydantic import BaseModel, Field
 
@@ -13,7 +15,7 @@ from repairs_desk.api.message_limit import allow_message
 from repairs_desk.api.web_page import page_router
 from repairs_desk.cases.approvals import approve_case, decline_case
 from repairs_desk.cases.statuses import ALLOWED_MOVES
-from repairs_desk.chat.tenant_chat import APP_NAME, ERROR_TEXT, send_message
+from repairs_desk.chat.tenant_chat import APP_NAME, ERROR_TEXT, stream_message
 from repairs_desk.deadlines.daily_check import check_every_hour
 from repairs_desk.storage.database import (
     DATABASE_FILE,
@@ -29,6 +31,7 @@ from repairs_desk.utils.times import local_time
 
 logger = logging.getLogger(__name__)
 runner = InMemoryRunner(agent=tenant_agent, app_name=APP_NAME)
+running_chats = set()
 
 
 @asynccontextmanager
@@ -164,9 +167,42 @@ async def open_chat(user_id, apartment, chat_id):
     return result
 
 
+async def run_chat(user_id, apartment, chat_id, text, updates):
+    """Run the agent on one message and put its updates in a queue.
+
+    This runs on its own, so a report is still saved if the tenant
+    closes the page.
+
+    Args:
+        user_id: The logged-in tenant's ID, as text.
+        apartment: The tenant's apartment, from their login.
+        chat_id: The chat's ID, from the page.
+        text: What the tenant typed.
+        updates: An asyncio.Queue. None is put in last.
+    """
+    try:
+        session = await open_chat(user_id, apartment, chat_id)
+        async for update in stream_message(runner, user_id, session.id, text):
+            await updates.put(update)
+    except Exception:
+        logger.exception("The tenant chat failed")
+        await updates.put({"type": "done", "reply": ERROR_TEXT})
+    finally:
+        await updates.put(None)
+
+
+async def read_updates(updates):
+    """Yield each update as one line of JSON, until None arrives."""
+    while True:
+        update = await updates.get()
+        if update is None:
+            break
+        yield json.dumps(update) + "\n"
+
+
 @app.post("/chat")
-async def chat(form: ChatForm, user: dict = Depends(require_tenant)) -> dict:
-    """Send a tenant's message to the agent and return its reply."""
+async def chat(form: ChatForm, user: dict = Depends(require_tenant)) -> StreamingResponse:
+    """Send a tenant's message to the agent and stream its reply."""
     if not form.message.strip():
         raise HTTPException(status_code=400, detail="Please type a message.")
     user_id = str(user["user_id"])
@@ -175,12 +211,14 @@ async def chat(form: ChatForm, user: dict = Depends(require_tenant)) -> dict:
             status_code=429,
             detail="You've sent a lot of messages. Please try again later. If anyone is in danger, call 911 now.",
         )
-    try:
-        session = await open_chat(
-            user_id=user_id, apartment=user["apartment"], chat_id=form.chat_id
-        )
-        reply = await send_message(runner, user_id, session.id, form.message.strip())
-    except Exception:
-        logger.exception("The tenant chat failed")
-        reply = ERROR_TEXT
-    return {"reply": reply}
+    updates = asyncio.Queue()
+    task = asyncio.create_task(
+        run_chat(user_id, user["apartment"], form.chat_id, form.message.strip(), updates)
+    )
+    running_chats.add(task)
+    task.add_done_callback(running_chats.discard)
+    return StreamingResponse(
+        read_updates(updates),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )

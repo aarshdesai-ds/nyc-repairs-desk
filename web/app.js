@@ -46,7 +46,7 @@ function say(text, kind = "error") {
 }
 
 // Calls the API, and turns any problem into an Error with a readable message.
-async function api(path, body) {
+async function send(path, body) {
   let response;
   try {
     response = await fetch(path, body === undefined ? {} : {
@@ -55,10 +55,38 @@ async function api(path, body) {
   } catch {
     throw new Error("The server can't be reached. Please try again.");
   }
+  if (response.ok) return response;
   const answer = await response.json().catch(() => ({}));
-  if (response.ok) return answer;
   const text = typeof answer.detail === "string" ? answer.detail : "Something went wrong. Please try again.";
   throw Object.assign(new Error(text), { code: response.status });
+}
+
+async function api(path, body) {
+  const response = await send(path, body);
+  return response.json().catch(() => ({}));
+}
+
+// Sends a chat message and passes on each update as it arrives. The API
+// sends one update on each line, and a line can arrive in several pieces.
+async function stream(path, body, show) {
+  const response = await send(path, body);
+  let rest = "";
+  let done = false;
+  try {
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      const lines = (rest + part.value).split("\n");
+      rest = lines.pop();
+      for (const update of lines.map((line) => JSON.parse(line))) {
+        show(update);
+        if (update.type === "done") done = true;
+      }
+    }
+  } catch {
+    // Handled below: the reply was cut off.
+  }
+  // The message did arrive, so sending it again could report it twice.
+  if (!done) throw Object.assign(new Error("The connection was lost, but your message arrived. Ask about your repairs to see what happened. If anyone is in danger, call 911 now."), { arrived: true });
 }
 
 // Runs something, and shows what went wrong if it fails.
@@ -239,6 +267,22 @@ function addMessage(text, className = "") {
   return line;
 }
 
+// Shows what the agent is doing, then its reply as it is written.
+function showUpdate(line, update) {
+  const log = page("chat-log");
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  if (update.type === "text") {
+    if (line.className) line.textContent = "";
+    line.className = "";
+    line.append(update.text);
+  } else {
+    line.className = update.type === "status" ? "quiet working" : "";
+    line.textContent = update.type === "status" ? update.text : update.reply;
+  }
+  // Someone who scrolled up to read is left where they are.
+  if (atBottom) log.scrollTop = log.scrollHeight;
+}
+
 page("chat-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = page("chat-form").querySelector("button");
@@ -248,21 +292,24 @@ page("chat-form").addEventListener("submit", async (event) => {
   button.disabled = true;
   say("");
   const mine = addMessage(text, "mine");
-  const waiting = addMessage("Writing…", "quiet");
+  const answer = addMessage("Writing…", "quiet working");
   page("chat-text").value = "";
+  // Screen readers wait for the whole reply instead of reading each piece.
+  page("chat-log").ariaBusy = "true";
   await attempt(async () => {
     try {
-      const answer = await api("/chat", { chat_id: chat, message: text });
-      if (chat === chatId) addMessage(answer.reply);
+      await stream("/chat", { chat_id: chat, message: text }, (update) => showUpdate(answer, update));
     } catch (error) {
-      // Give the message back, so nothing has to be typed twice.
-      mine.remove();
-      if (chat === chatId && !page("chat-text").value) page("chat-text").value = text;
+      answer.remove();
+      if (!error.arrived) {
+        // Give the message back, so nothing has to be typed twice.
+        mine.remove();
+        if (chat === chatId && !page("chat-text").value) page("chat-text").value = text;
+      }
       throw error;
-    } finally {
-      waiting.remove();
     }
   });
+  page("chat-log").ariaBusy = "false";
   button.disabled = false;
 });
 
