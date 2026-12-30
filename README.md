@@ -19,7 +19,7 @@ A multi-agent system that turns tenant messages into repair cases. It sorts each
 | Manager's assistant: chats passed | 9 of 10 (90%) → **11 of 11 (100%)** |
 | False promises to tenants | 2 of 14 replies (14.3%) → **0 of 19 (0%)** |
 | Deadlines that match the city's own dates | **1,864 of 1,880 (99.1%)** |
-| Automated tests | **707 passing**, with 0 calls to a real model |
+| Automated tests | **720 passing**, with 0 calls to a real model |
 
 These are development scores on small sets that were also used to improve the rules. They show that known problems were fixed. They do not measure accuracy in real use. See [What This Evaluation Does Not Show](#what-this-evaluation-does-not-show).
 
@@ -203,7 +203,7 @@ There are 9 JSON endpoints, plus the page itself.
 | `POST /cases/{case_id}/approve` | manager | Approve a waiting case |
 | `POST /cases/{case_id}/decline` | manager | Decline a waiting case, with a reason |
 | `GET /reminders` | manager | Deadline reminders that still matter |
-| `POST /chat` | tenant | Talk to the tenant assistant |
+| `POST /chat` | tenant | Talk to the tenant assistant. The reply is streamed, one JSON update on each line |
 
 | Situation | Response |
 |---|---|
@@ -326,7 +326,7 @@ nyc-repairs-desk/
 │   ├── building.py, run_manager.py, score_manager.py
 │   └── results/                 # Every saved run: 25 files
 │
-└── tests/                   # 707 offline tests in 30 files
+└── tests/                   # 720 offline tests in 31 files
 ```
 
 | Part | Lines (rounded) |
@@ -531,7 +531,7 @@ python evals/score_manager.py my_manager_run
 
 ## Testing
 
-**707 tests pass in about a minute**, with no real model calls and no API key. The agents run with a fake model, and every test uses a temporary database.
+**720 tests pass in about a minute**, with no real model calls and no API key. The agents run with a fake model, and every test uses a temporary database.
 
 | Area | Tests | Share |
 |---|---|---|
@@ -545,7 +545,7 @@ python evals/score_manager.py my_manager_run
 | Tenant assistant | 32 | 4.5% |
 | Settings | 5 | 0.7% |
 
-**The tests were tested too.** During development, at least **384 bugs** were planted one at a time in copies of the code, over 21 rounds. At first, 7 got through (1.8%), and tests were added for those that mattered. In the end **383 of 384 were caught (99.7%)**, and the last one had no visible effect. These rounds were run by hand and are not part of the repository.
+**The tests were tested too.** During development, at least **399 bugs** were planted one at a time in copies of the code, over 22 rounds. At first, 9 got through (2.3%), and tests were added for those that mattered. In the end **398 of 399 were caught (99.7%)**, and the last one had no visible effect. These rounds were run by hand and are not part of the repository.
 
 Some tests protect the design itself. For example, one fails if the tenant assistant's tools ever change, and another fails if an unlisted tool, such as an approve tool, appears on the manager's server.
 

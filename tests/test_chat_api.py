@@ -1,6 +1,7 @@
 """Tests for the tenant chat in api.py. The real model is never called."""
 
 import asyncio
+import json
 from contextlib import closing
 
 import pytest
@@ -94,6 +95,14 @@ def log_in(tmp_path, monkeypatch):
     return log_in
 
 
+def read_reply(answer):
+    """The whole reply, from the last line of a streamed answer."""
+    updates = [json.loads(line) for line in answer.text.splitlines()]
+    assert [update["type"] for update in updates].count("done") == 1
+    assert updates[-1]["type"] == "done"
+    return updates[-1]["reply"]
+
+
 def open_chat(*args):
     return asyncio.run(api.open_chat(*args))
 
@@ -115,20 +124,18 @@ def test_a_copied_chat_id_opens_a_new_chat_not_the_other_tenants():
 def test_the_agent_remembers_the_chat_and_sees_the_tenants_own_cases(log_in):
     ana = log_in("ana")
     first = ana("hello")
-    assert (first.status_code, first.json()) == (
-        200,
-        {"reply": """said ['hello'], cases ["ana's sink"]"""},
-    )
-    assert "said ['hello', 'and now?']" in ana("and now?").json()["reply"]
-    assert "said ['fresh start']" in ana("fresh start", chat_id="another visit").json()["reply"]
+    assert first.status_code == 200
+    assert read_reply(first) == """said ['hello'], cases ["ana's sink"]"""
+    assert "said ['hello', 'and now?']" in read_reply(ana("and now?"))
+    assert "said ['fresh start']" in read_reply(ana("fresh start", chat_id="another visit"))
 
 
 def test_a_tenant_cannot_reach_another_tenants_chat_or_cases(log_in):
     log_in("ana")("my secret")
-    reply = log_in("bob")(
+    answer = log_in("bob")(
         "hi", user_id="1", apartment="3B", user={"user_id": 1, "apartment": "3B"}
-    ).json()["reply"]
-    assert reply == """said ['hi'], cases ["bob's sink"]"""
+    )
+    assert read_reply(answer) == """said ['hi'], cases ["bob's sink"]"""
 
 
 def test_a_message_that_cannot_be_used_never_reaches_the_agent(log_in, runner):
@@ -147,13 +154,12 @@ def test_a_failure_still_gives_the_safety_text_and_no_details(log_in, model, cap
     ana = log_in("ana")
     model.broken = True
     answer = ana("hello")
-    assert (answer.status_code, answer.json()) == (200, {"reply": api.ERROR_TEXT})
+    assert (answer.status_code, read_reply(answer)) == (200, api.ERROR_TEXT)
+    assert "secret details" not in answer.text
     assert "911" in api.ERROR_TEXT
     assert "The tenant chat failed" in caplog.text
     model.broken = False
-    assert "ana's sink" in ana("still there?").json()["reply"], (
-        "the chat must keep working afterwards"
-    )
+    assert "ana's sink" in read_reply(ana("still there?")), "the chat must keep working afterwards"
 
 
 def test_too_many_messages_are_refused_with_the_safety_text(log_in, monkeypatch):
