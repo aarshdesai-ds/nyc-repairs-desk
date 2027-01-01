@@ -535,14 +535,15 @@ python evals/score_manager.py my_manager_run
 
 | Area | Tests | Share |
 |---|---|---|
-| Evaluation code and test sets | 201 | 28.4% |
-| Violations, city notices, deadlines, reminders | 123 | 17.4% |
-| Intake, problem types, danger words, replies | 96 | 13.6% |
-| Database, statuses, approvals | 87 | 12.3% |
-| Manager's server and assistant | 68 | 9.6% |
-| Accounts and passwords | 48 | 6.8% |
-| Web API, login, page, limits | 47 | 6.6% |
-| Tenant assistant | 32 | 4.5% |
+| Evaluation code and test sets | 201 | 27.9% |
+| Violations, city notices, deadlines, reminders | 123 | 17.1% |
+| Intake, problem types, danger words, replies | 96 | 13.3% |
+| Database, statuses, approvals | 87 | 12.1% |
+| Manager's server and assistant | 68 | 9.4% |
+| Accounts and passwords | 48 | 6.7% |
+| Web API, login, page, limits | 47 | 6.5% |
+| Tenant assistant | 32 | 4.4% |
+| Tenant chat streaming | 13 | 1.8% |
 | Settings | 5 | 0.7% |
 
 **The tests were tested too.** During development, at least **399 bugs** were planted one at a time in copies of the code, over 22 rounds. At first, 9 got through (2.3%), and tests were added for those that mattered. In the end **398 of 399 were caught (99.7%)**, and the last one had no visible effect. These rounds were run by hand and are not part of the repository.
